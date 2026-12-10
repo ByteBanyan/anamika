@@ -194,23 +194,50 @@
       }
     };
 
-    async function load(device) {
+    // transformers.js builds the KV cache from config.transformers.js_config.kv_cache_dtype,
+    // defaulting to float32 — which an fp16 graph rejects with "Unexpected input data type.
+    // Actual: (tensor(float)), expected: (tensor(float16))". The repo config sets it, but a
+    // browser that has already cached config.json keeps the old copy, so fetch it ourselves
+    // with a cache-buster and hand it over as `config`. Passing `config` also skips the
+    // library's own fetch, so the stale copy is never consulted.
+    async function fetchConfig() {
+      const url = "https://huggingface.co/" + MODEL + "/resolve/main/config.json?v=" + Date.now();
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("config.json: HTTP " + res.status);
+      const cfg = await res.json();
+      cfg["transformers.js_config"] = Object.assign({}, cfg["transformers.js_config"], {
+        kv_cache_dtype: "float16",
+      });
+      log("config: kv_cache_dtype=" + cfg["transformers.js_config"].kv_cache_dtype);
+      return cfg;
+    }
+
+    async function load(device, config) {
       log("loading pipeline, device=" + device + ", dtype=q4f16");
       const started = performance.now();
-      const gen = await pipeline("text-generation", MODEL, { dtype: "q4f16", device, progress_callback: progress });
-      log("pipeline ready on " + device + " in " + ((performance.now() - started) / 1000).toFixed(1) + "s");
+      const gen = await pipeline("text-generation", MODEL, {
+        dtype: "q4f16", device, config, progress_callback: progress,
+      });
+      const kv = gen?.model?.sessions?.model?.config?.kv_cache_dtype;
+      log("pipeline ready on " + device + " in " + ((performance.now() - started) / 1000).toFixed(1) + "s, kv cache=" + kv);
       return gen;
     }
 
     let generator = null;
     let device = navigator.gpu ? "webgpu" : "wasm";
+    let config = null;
     try {
-      generator = await load(device);
+      config = await fetchConfig();
+    } catch (err) {
+      log("config fetch failed, falling back to the library's own: " + (err && err.message ? err.message : String(err)));
+    }
+    try {
+      generator = await load(device, config);
     } catch (err) {
       log("load failed on " + device + ": " + (err && err.message ? err.message : String(err)));
       if (device === "webgpu") {
         device = "wasm";
-        try { generator = await load("wasm"); } catch (e2) { fail(e2); }
+        try { generator = await load("wasm", config); } catch (e2) { fail(e2); }
       } else {
         fail(err);
       }
