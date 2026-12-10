@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anamika</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; margin: 2rem auto; max-width: 720px; padding: 0 1rem 3rem; }
+    h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
+    p.lead { color: #666; margin-top: 0; }
+    textarea, pre { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid #ccc; border-radius: 8px; padding: 10px; }
+    textarea { min-height: 140px; }
+    pre { min-height: 140px; white-space: pre-wrap; background: #f6f6f6; }
+    button { font: inherit; padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid #222; background: #222; color: #fff; }
+    button.secondary { background: transparent; color: inherit; }
+    button:disabled { opacity: 0.5; }
+    .row { display: flex; gap: 8px; margin: 8px 0 16px; }
+    #status { color: #666; min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <h1>Anamika</h1>
+  <p class="lead">Rewrites a passage so that no personal detail survives. The first run downloads the model into this browser.</p>
+  <textarea id="input">My name is Anita Rao, I am 34, and I live at 12 Maple Street, Ottawa. Please call me at 613-555-0148 or email anita.rao@example.com about the Thursday appointment.</textarea>
+  <div class="row">
+    <button id="go" type="button">Rewrite</button>
+    <button id="sample" class="secondary" type="button">Sample</button>
+  </div>
+  <p id="status">Loading the model…</p>
+  <pre id="output"></pre>
+  <script type="module">
+    import { pipeline, TextStreamer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.web.js";
+
+    const MODEL = "bytebanyan/anamika-0.6b-onnx";
+    const SYSTEM = "You rewrite a passage so that no personal detail survives. Remove every name, number, address, date and any combination that could single out one person. Keep the meaning and the prose. Return only the rewritten passage.";
+    const SAMPLE = document.querySelector("#input").value;
+
+    const input = document.querySelector("#input");
+    const output = document.querySelector("#output");
+    const status = document.querySelector("#status");
+    const go = document.querySelector("#go");
+    const sample = document.querySelector("#sample");
+    go.disabled = true;
+
+    const device = navigator.gpu ? "webgpu" : "wasm";
+    status.textContent = "Loading q4f16 on " + device + "…";
+
+    const generator = await pipeline("text-generation", MODEL, {
+      dtype: "q4f16",
+      device,
+      progress_callback: (p) => {
+        if (!p || p.status !== "progress") return;
+        const pct = p.progress == null ? "" : " " + Math.round(p.progress) + "%";
+        status.textContent = "Downloading " + (p.file || "weights") + pct;
+      },
+    });
+
+    status.textContent = "Ready on " + device + ".";
+    go.disabled = false;
+
+    sample.addEventListener("click", () => { input.value = SAMPLE; });
+
+    go.addEventListener("click", async () => {
+      const text = input.value.trim();
+      if (!text) return;
+      go.disabled = true;
+      output.textContent = "";
+      status.textContent = "Rewriting…";
+      try {
+        const streamer = new TextStreamer(generator.tokenizer, {
+          skip_prompt: true,
+          skip_special_tokens: true,
+          callback_function: (chunk) => { output.textContent += chunk; },
+        });
+        await generator(
+          [{ role: "system", content: SYSTEM }, { role: "user", content: text }],
+          {
+            max_new_tokens: 200,
+            do_sample: false,
+            tokenizer_encode_kwargs: { enable_thinking: false },
+            streamer,
+          },
+        );
+        status.textContent = "Done.";
+      } catch (err) {
+        status.textContent = "Failed: " + (err && err.message ? err.message : err);
+      } finally {
+        go.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
