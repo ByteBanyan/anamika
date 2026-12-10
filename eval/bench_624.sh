@@ -33,7 +33,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq git cmake build-essential curl python3 python3-pip >/dev/null
-nvidia-smi | head -12
+nvidia-smi --query-gpu=name,memory.total --format=csv || true
 
 pip install -q uv
 uv pip install --system -q torch transformers peft accelerate huggingface_hub
@@ -94,7 +94,7 @@ apt-get install -y -qq curl ca-certificates python3 python3-pip >/dev/null
 curl -fsSL https://deb.nodesource.com/setup_20.x | bash - >/dev/null
 apt-get install -y -qq nodejs >/dev/null
 node -v && npm -v
-nvidia-smi | head -8 || true
+nvidia-smi --query-gpu=name,memory.total --format=csv || true
 
 mkdir -p /work && cd /work
 export ONNXRUNTIME_NODE_INSTALL=cuda12

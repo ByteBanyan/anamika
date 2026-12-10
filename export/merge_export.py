@@ -71,6 +71,29 @@ def merge(merged: Path) -> None:
     cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     print(f"merged -> {merged} (config dtype {cfg['dtype']}/{cfg['torch_dtype']})", flush=True)
 
+    embed_chat_template(merged)
+
+
+def embed_chat_template(merged: Path) -> None:
+    """Fold chat_template.jinja back into tokenizer_config.json.
+
+    transformers >=4.44 writes the chat template to a sibling chat_template.jinja and keeps
+    tokenizer_config.json free of it. transformers.js does not look at the sibling file: it
+    reads tokenizer.chat_template from tokenizer_config.json, so without this every ONNX
+    eval dies on apply_chat_template(). llama.cpp reads the same key, so fixing it here
+    fixes both formats at once.
+    """
+    tok_cfg = merged / "tokenizer_config.json"
+    jinja = merged / "chat_template.jinja"
+    if not (tok_cfg.exists() and jinja.exists()):
+        return
+    cfg = json.loads(tok_cfg.read_text())
+    if cfg.get("chat_template"):
+        return
+    cfg["chat_template"] = jinja.read_text()
+    tok_cfg.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    print("embedded chat_template into tokenizer_config.json", flush=True)
+
 
 def largest_weight_dtype(path: Path) -> str:
     """ONNX dtype of the biggest initializer, read from the proto (no tensor data)."""
@@ -279,6 +302,8 @@ def main() -> None:
     ap.add_argument("--out", default="/tmp/out")
     ap.add_argument("--merged", default="/tmp/merged")
     ap.add_argument("--skip-merge", action="store_true")
+    ap.add_argument("--skip-int8", action="store_true",
+                    help="do not build model_quantized.onnx (the int8 graph)")
     ap.add_argument("--also-fp32", action="store_true",
                     help="also export the fp32 graph (only needed for quantisation "
                          "experiments; the shipped builds all start from fp16)")
@@ -318,7 +343,8 @@ def main() -> None:
 
     # q8 and q4f16 both quantise the fp16 graph: weight-only MatMulNBits, activations
     # untouched. See quantize_q8 for why dynamic int8 is not used.
-    quantize_q8(fp16_src, onnx_dir / "model_quantized.onnx")
+    if not args.skip_int8:
+        quantize_q8(fp16_src, onnx_dir / "model_quantized.onnx")
     to_q4f16(fp16_src, onnx_dir / "model_q4f16.onnx")
 
     # Root-level files: the loader reads config and tokenizer from the repo root and only
@@ -351,7 +377,10 @@ def main() -> None:
 
     # Fail the job before upload if ORT cannot load a graph (mixed-type Add etc.).
     import onnxruntime as ort
-    for name in ("model_fp16.onnx", "model_quantized.onnx", "model_q4f16.onnx"):
+    check = ["model_fp16.onnx", "model_q4f16.onnx"]
+    if not args.skip_int8:
+        check.insert(1, "model_quantized.onnx")
+    for name in check:
         path = onnx_dir / name
         ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
         print(f"ort-load ok {name}", flush=True)
@@ -407,8 +436,10 @@ def main() -> None:
         return text
 
     ref = greedy("model_fp16.onnx", np.float16)
-    for name, feed_dtype, strict in (("model_quantized.onnx", np.float16, True),
-                                     ("model_q4f16.onnx", np.float16, False)):
+    gates = [("model_q4f16.onnx", np.float16, False)]
+    if not args.skip_int8:
+        gates.insert(0, ("model_quantized.onnx", np.float16, True))
+    for name, feed_dtype, strict in gates:
         got = greedy(name, feed_dtype)
         if strict and got != ref:
             raise RuntimeError(
