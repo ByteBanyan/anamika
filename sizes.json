@@ -1,0 +1,5 @@
+{
+ "model_fp16.onnx": 1622.0,
+ "model_q4f16.onnx": 651.5,
+ "model_quantized.onnx": 756.5
+}

@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# data is fetched from Hugging Face, never committed
+datasets/data/
+data/
+*.jsonl
+*.arrow
+
+# build and run output
+*.gguf
+*.onnx
+*.safetensors
+*.pt
+checkpoints/
+out/
+work/
