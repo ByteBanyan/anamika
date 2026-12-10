@@ -3,127 +3,245 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Anamika</title>
+  <title>Anamika — personal details don't survive the rewrite</title>
+  <meta name="description" content="A 0.6B model that rewrites prose with the personal identifiers removed and the sentence intact. Runs in your browser.">
   <style>
     :root {
       --bg: #ffffff;
       --fg: #14161a;
       --muted: #5b6470;
-      --line: #d5d9df;
-      --panel: #f2f4f7;
+      --line: #dfe3e8;
+      --panel: #f5f7f9;
       --input-bg: #ffffff;
-      --accent: #3b3bd8;
+      --accent: #4338ca;
+      --accent-soft: #eef0ff;
       --accent-fg: #ffffff;
-      --warn-bg: #fff6e0;
+      --warn-bg: #fff8e6;
       --warn-fg: #7a4b00;
-      --warn-line: #e8c274;
+      --warn-line: #ecd08a;
       --err: #b00020;
-      --track: #e3e6ea;
+      --track: #e6e9ee;
+      --mark-bg: #14161a;
+      --mark-fg: #ffffff;
+      --mark-accent: #a5b4fc;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0e1014;
-        --fg: #e8eaed;
-        --muted: #9aa3ad;
-        --line: #2a2f38;
-        --panel: #171a20;
-        --input-bg: #171a20;
-        --accent: #7b7bf0;
-        --accent-fg: #0e1014;
-        --warn-bg: #2a2213;
-        --warn-fg: #f0c674;
-        --warn-line: #5c4718;
+        --bg: #0c0e12;
+        --fg: #e9ebef;
+        --muted: #98a1ac;
+        --line: #262b34;
+        --panel: #14171d;
+        --input-bg: #14171d;
+        --accent: #a5b4fc;
+        --accent-soft: #1b1f2e;
+        --accent-fg: #0c0e12;
+        --warn-bg: #241d10;
+        --warn-fg: #f2c879;
+        --warn-line: #55401a;
         --err: #ff8a9b;
-        --track: #262b33;
+        --track: #232830;
+        --mark-bg: #e9ebef;
+        --mark-fg: #0c0e12;
+        --mark-accent: #4338ca;
       }
     }
     * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
-      font: 16px/1.5 ui-sans-serif, system-ui, sans-serif;
-      margin: 0 auto; max-width: 760px; padding: 2rem 1rem 4rem;
+      font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      margin: 0 auto; max-width: 780px; padding: 3rem 1.25rem 5rem;
       background: var(--bg); color: var(--fg);
+      -webkit-font-smoothing: antialiased;
     }
-    h1 { font-size: 1.35rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
-    .lead { color: var(--muted); margin: 0 0 1.25rem; }
-    label { display: block; font-size: .8rem; font-weight: 600; text-transform: uppercase;
-            letter-spacing: .06em; color: var(--muted); margin-bottom: .35rem; }
-    textarea {
-      width: 100%; min-height: 140px; font: inherit; padding: .7rem .8rem;
-      background: var(--input-bg); color: var(--fg);
-      border: 1px solid var(--line); border-radius: 10px; resize: vertical;
+
+    /* ---------- masthead ---------- */
+    .masthead { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+    .mark { flex: 0 0 auto; width: 52px; height: 52px; }
+    .mark rect { transition: fill .2s; }
+    .wordmark { display: flex; flex-direction: column; gap: .1rem; }
+    h1 {
+      font-size: 1.7rem; line-height: 1.15; margin: 0; font-weight: 700;
+      letter-spacing: -.025em;
     }
-    textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .out {
-      width: 100%; min-height: 140px; padding: .7rem .8rem; margin: 0;
-      background: var(--panel); color: var(--fg);
-      border: 1px solid var(--line); border-radius: 10px;
-      white-space: pre-wrap; word-break: break-word; font: inherit;
+    .tagline { margin: 0; color: var(--muted); font-size: .95rem; }
+
+    .pills { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.5rem; }
+    .pill {
+      font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+      color: var(--muted); border: 1px solid var(--line); border-radius: 99px;
+      padding: .22rem .6rem; background: var(--panel);
     }
-    .out:empty::before { content: "The rewrite appears here."; color: var(--muted); }
-    .row { display: flex; gap: .5rem; align-items: center; margin: 1rem 0 .75rem; flex-wrap: wrap; }
-    button {
-      font: inherit; font-weight: 600; padding: .5rem 1rem; border-radius: 9px;
-      border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); cursor: pointer;
+
+    /* ---------- links ---------- */
+    .links {
+      display: flex; flex-wrap: wrap; gap: .25rem 1.25rem;
+      padding: .9rem 0; margin-bottom: 1.75rem;
+      border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
     }
-    button.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
-    button:disabled { opacity: .45; cursor: progress; }
+    .links a {
+      color: var(--fg); text-decoration: none; font-size: .9rem; font-weight: 500;
+      display: inline-flex; align-items: center; gap: .3rem;
+      border-bottom: 1px solid transparent; padding-bottom: 1px;
+    }
+    .links a:hover { border-bottom-color: var(--accent); color: var(--accent); }
+    .links .ext { color: var(--muted); font-size: .8em; }
+
+    /* ---------- notice ---------- */
     .warn {
-      display: flex; gap: .6rem; align-items: flex-start;
+      display: flex; gap: .65rem; align-items: flex-start;
       background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-line);
-      border-radius: 10px; padding: .7rem .8rem; margin-bottom: 1rem; font-size: .92rem;
+      border-radius: 12px; padding: .75rem .9rem; margin-bottom: 1.5rem; font-size: .9rem;
     }
     .warn[hidden] { display: none; }
-    .warn b { font-weight: 700; }
-    .progress { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; margin: .6rem 0 .2rem; }
+    .warn svg { flex: 0 0 auto; margin-top: .15rem; }
+
+    /* ---------- examples ---------- */
+    .section-label {
+      display: block; font-size: .74rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .08em; color: var(--muted); margin-bottom: .55rem;
+    }
+    .examples {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: .55rem; margin-bottom: 1.75rem;
+    }
+    .ex {
+      text-align: left; cursor: pointer; font: inherit; color: var(--fg);
+      background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+      padding: .65rem .8rem; display: flex; flex-direction: column; gap: .1rem;
+      transition: border-color .15s, background .15s, transform .1s;
+    }
+    .ex:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .ex:active { transform: translateY(1px); }
+    .ex .name { font-weight: 650; font-size: .9rem; letter-spacing: -.01em; }
+    .ex .hint { font-size: .79rem; color: var(--muted); line-height: 1.4; }
+
+    /* ---------- fields ---------- */
+    label.fl {
+      display: block; font-size: .74rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .08em; color: var(--muted); margin-bottom: .4rem;
+    }
+    textarea {
+      width: 100%; min-height: 150px; font: inherit; padding: .8rem .9rem;
+      background: var(--input-bg); color: var(--fg);
+      border: 1px solid var(--line); border-radius: 12px; resize: vertical;
+      line-height: 1.55;
+    }
+    textarea:focus-visible, button:focus-visible, .ex:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .out {
+      width: 100%; min-height: 150px; padding: .8rem .9rem; margin: 0;
+      background: var(--panel); color: var(--fg);
+      border: 1px solid var(--line); border-radius: 12px;
+      white-space: pre-wrap; word-break: break-word; font: inherit; line-height: 1.55;
+    }
+    .out:empty::before { content: "The rewrite appears here."; color: var(--muted); }
+
+    .row { display: flex; gap: .55rem; align-items: center; margin: 1rem 0 .8rem; flex-wrap: wrap; }
+    button.primary {
+      font: inherit; font-weight: 650; padding: .55rem 1.15rem; border-radius: 10px;
+      border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg);
+      cursor: pointer; letter-spacing: -.01em;
+    }
+    button.ghost {
+      font: inherit; font-weight: 550; padding: .55rem 1rem; border-radius: 10px;
+      border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer;
+    }
+    button:disabled { opacity: .45; cursor: progress; }
+
+    .progress { height: 7px; background: var(--track); border-radius: 99px; overflow: hidden; margin: .7rem 0 .15rem; }
     .progress[hidden] { display: none; }
-    .bar { height: 100%; width: 0%; background: var(--accent); border-radius: 99px; transition: width .2s linear; }
-    .status { color: var(--muted); font-size: .9rem; min-height: 1.4em; margin: .25rem 0 0; }
+    .bar { height: 100%; width: 0%; background: var(--accent); border-radius: 99px; transition: width .25s linear; }
+    .status { color: var(--muted); font-size: .88rem; min-height: 1.4em; margin: .3rem 0 0; font-variant-numeric: tabular-nums; }
     .status.err { color: var(--err); white-space: pre-wrap; }
-    .field { margin-bottom: 1.1rem; }
+    .field { margin-bottom: 1.25rem; }
+
+    /* ---------- log ---------- */
     details.log {
-      margin-top: 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+      margin-top: 2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
     }
     details.log > summary {
-      cursor: pointer; padding: .6rem .8rem; font-size: .82rem; font-weight: 600;
-      text-transform: uppercase; letter-spacing: .06em; color: var(--muted); list-style: none;
+      cursor: pointer; padding: .65rem .9rem; font-size: .74rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .08em; color: var(--muted); list-style: none;
     }
     details.log > summary::-webkit-details-marker { display: none; }
     details.log > summary::before { content: "▸ "; }
     details.log[open] > summary::before { content: "▾ "; }
     details.log pre {
-      margin: 0; padding: 0 .8rem .8rem; max-height: 260px; overflow: auto;
-      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin: 0; padding: 0 .9rem .9rem; max-height: 260px; overflow: auto;
+      font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
       color: var(--fg); white-space: pre-wrap; word-break: break-word;
     }
-    footer { margin-top: 1.75rem; color: var(--muted); font-size: .85rem; line-height: 1.6; }
-    a { color: var(--accent); }
+
+    /* ---------- footer ---------- */
+    footer {
+      margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line);
+      color: var(--muted); font-size: .84rem; line-height: 1.65;
+    }
+    footer p { margin: 0 0 .5rem; }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    .stats { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; font-variant-numeric: tabular-nums; }
+    .stats b { color: var(--fg); font-weight: 700; }
   </style>
 </head>
 <body>
-  <h1>Anamika</h1>
-  <p class="lead">Rewrites a passage so that no personal detail survives. The model runs in your browser.</p>
 
-  <div class="warn" id="warn">
-    <span aria-hidden="true">⏳</span>
-    <span><b>First run downloads 652 MB</b> into this browser and takes a minute or two on a normal
-    connection. Later visits reuse it from cache.</span>
+  <header class="masthead">
+    <svg class="mark" viewBox="0 0 52 52" role="img" aria-label="Anamika">
+      <rect width="52" height="52" rx="14" fill="var(--mark-bg)"/>
+      <rect x="12" y="14" width="28" height="4" rx="2" fill="var(--mark-fg)" opacity=".4"/>
+      <rect x="12" y="24" width="28" height="4" rx="2" fill="var(--mark-fg)" opacity=".4"/>
+      <rect x="12" y="34" width="16" height="4" rx="2" fill="var(--mark-fg)" opacity=".4"/>
+      <rect x="20" y="23" width="20" height="6" rx="2" fill="var(--mark-accent)"/>
+    </svg>
+    <div class="wordmark">
+      <h1>Anamika</h1>
+      <p class="tagline">Personal details don't survive the rewrite.</p>
+    </div>
+  </header>
+
+  <div class="pills">
+    <span class="pill">0.6B</span>
+    <span class="pill">Qwen3</span>
+    <span class="pill">Apache-2.0</span>
+    <span class="pill">Runs in your browser</span>
   </div>
 
+  <nav class="links">
+    <a href="https://bytebanyan.com/research/posts/anamika.html" target="_blank" rel="noopener">Blog post <span class="ext">↗</span></a>
+    <a href="https://huggingface.co/bytebanyan/anamika-0.6b" target="_blank" rel="noopener">Model card <span class="ext">↗</span></a>
+    <a href="https://huggingface.co/datasets/bytebanyan/anamika-corpus" target="_blank" rel="noopener">Dataset <span class="ext">↗</span></a>
+    <a href="https://github.com/ByteBanyan/anamika" target="_blank" rel="noopener">Source <span class="ext">↗</span></a>
+  </nav>
+
+  <div class="warn" id="warn">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5v.5"/>
+    </svg>
+    <span><b>First run downloads 652 MB</b> into this browser, a minute or two on a normal
+    connection. Later visits reuse it. Nothing you type ever leaves the page.</span>
+  </div>
+
+  <span class="section-label">Try an example</span>
+  <div class="examples" id="examples"></div>
+
   <div class="field">
-    <label for="input">Passage</label>
-    <textarea id="input">My name is Anita Rao, I am 34, and I live at 12 Maple Street, Ottawa. Please call me at 613-555-0148 or email anita.rao@example.com about the Thursday appointment.</textarea>
+    <label class="fl" for="input">Passage</label>
+    <textarea id="input" spellcheck="false"></textarea>
   </div>
 
   <div class="row">
-    <button id="go" type="button" disabled>Rewrite</button>
-    <button id="sample" class="ghost" type="button">Reset sample</button>
+    <button class="primary" id="go" type="button" disabled>Rewrite</button>
+    <button class="ghost" id="clear" type="button">Clear</button>
   </div>
 
   <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
   <p class="status" id="status">Starting…</p>
 
-  <div class="field" style="margin-top:1.1rem">
-    <label>Rewrite</label>
+  <div class="field" style="margin-top:1.4rem">
+    <label class="fl">Rewrite</label>
     <pre class="out" id="output"></pre>
   </div>
 
@@ -133,9 +251,15 @@
   </details>
 
   <footer>
-    Measured on the shipped bytes: 0.10% leak on 2,503 clinical rows, 1.46% on 300 prose rows
-    (GGUF Q8_0 reference). Apache-2.0.
-    <a href="https://huggingface.co/bytebanyan/anamika-0.6b" target="_blank" rel="noopener">Model card</a>
+    <p class="stats">
+      <span>Clinical leak <b>0.11%</b> of 7,066 spans</span>
+      <span>Prose leak <b>1.12%</b> of 893 spans</span>
+      <span>Rows clean <b>99.68%</b></span>
+    </p>
+    <p>Leak rate is the fraction of planted identifiers that survive verbatim. Figures are the
+    three-seed mean of the GGUF Q8_0 build; this page runs the q4f16 ONNX build, which is not
+    yet scored separately. <a href="https://huggingface.co/bytebanyan/anamika-0.6b">Full
+    results</a>.</p>
   </footer>
 
   <script type="module">
@@ -144,17 +268,69 @@
     const MODEL = "bytebanyan/anamika-0.6b-onnx";
     const SYSTEM = "You rewrite a passage so that no personal detail survives. Remove every name, number, address, date and any combination that could single out one person. Keep the meaning and the prose. Return only the rewritten passage.";
 
+    const EXAMPLES = [
+      {
+        name: "Clinical note",
+        hint: "Patient, DOB, record number, prescriber",
+        text: "Patient: Margaret Okonkwo, DOB 14 March 1961, MRN 4471902. Seen in clinic on 2 December by Dr. Halvorsen. Reports intermittent chest tightness since the 18th. Started on metoprolol 25 mg twice daily. Follow-up booked for 9 January at the Riverside Clinic, 44 Bank Street. Contact 613-555-0192.",
+      },
+      {
+        name: "Email thread",
+        hint: "Sender, recipient, phone, escalation",
+        text: "From: Priya Raghunathan <priya.raghunathan@northwind-logistics.com>. To: Daniel Whitmore. Subject: Q3 shortfall. Daniel, the numbers you sent on 4 November don't reconcile with what Treasury has. Call me on 613-555-0177 before Friday, or I'll escalate to Sandra Kessler in Frankfurt.",
+      },
+      {
+        name: "Support ticket",
+        hint: "Reporter, account number, address",
+        text: "Ticket #88213 opened by Tomasz Wiśniewski (tomasz.w@example.org) on behalf of account 5512-9930. He says the export fails every time he selects more than 400 rows, and that his manager, Aisha Bello, has been waiting since Tuesday. Billing address on file: 17 Rue des Lilas, Lyon.",
+      },
+      {
+        name: "HR incident",
+        hint: "Employee, contractor, emergency contact",
+        text: "On 21 November at approximately 16:40, an altercation occurred in the loading bay between employee 3391 (Marcus Adeyemi) and a contractor. Security officer J. Lindqvist responded. Mr Adeyemi's emergency contact is his sister, Ngozi, reachable at 613-555-0143. Witness statements were taken by HR business partner Elena Duarte.",
+      },
+      {
+        name: "Travel booking",
+        hint: "Traveller, passport, reference, hotel",
+        text: "Booking reference QK7T2M for Dr. Anneke van der Berg, passport K4821993, travelling Ottawa to Amsterdam on 12 January, returning 26 January. Seat 14C both legs. Special meal requested: vegetarian. Hotel: Hotel Vondel, Keizersgracht 102, Amsterdam. Mobile 613-555-0168.",
+      },
+    ];
+
     const input = document.querySelector("#input");
     const output = document.querySelector("#output");
     const statusEl = document.querySelector("#status");
     const go = document.querySelector("#go");
-    const sample = document.querySelector("#sample");
+    const clear = document.querySelector("#clear");
     const warn = document.querySelector("#warn");
     const progressEl = document.querySelector("#progress");
     const bar = document.querySelector("#bar");
     const logEl = document.querySelector("#log");
-    const SAMPLE = input.value;
+    const examplesEl = document.querySelector("#examples");
 
+    // ---------- examples ----------
+    const loadExample = (ex) => {
+      input.value = ex.text;
+      output.textContent = "";
+      if (generator) say("Example loaded — press Rewrite.");
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    };
+    EXAMPLES.forEach((ex) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ex";
+      const n = document.createElement("span");
+      n.className = "name";
+      n.textContent = ex.name;
+      const h = document.createElement("span");
+      h.className = "hint";
+      h.textContent = ex.hint;
+      b.append(n, h);
+      b.addEventListener("click", () => loadExample(ex));
+      examplesEl.append(b);
+    });
+
+    // ---------- logging ----------
     const t0 = performance.now();
     const stamp = () => ((performance.now() - t0) / 1000).toFixed(1) + "s";
     const log = (msg, extra) => {
@@ -177,6 +353,7 @@
     log("page loaded, transformers.js " + (env.version || "unknown"));
     log("navigator.gpu: " + Boolean(navigator.gpu));
 
+    // ---------- download progress ----------
     let seen = new Map();
     const progress = (p) => {
       if (!p) return;
@@ -194,12 +371,11 @@
       }
     };
 
-    // transformers.js builds the KV cache from config.transformers.js_config.kv_cache_dtype,
-    // defaulting to float32 — which an fp16 graph rejects with "Unexpected input data type.
+    // transformers.js builds the KV cache from config["transformers.js_config"]["kv_cache_dtype"]
+    // and defaults to float32, which an fp16 graph rejects: "Unexpected input data type.
     // Actual: (tensor(float)), expected: (tensor(float16))". The repo config sets it, but a
-    // browser that has already cached config.json keeps the old copy, so fetch it ourselves
-    // with a cache-buster and hand it over as `config`. Passing `config` also skips the
-    // library's own fetch, so the stale copy is never consulted.
+    // browser that cached config.json keeps the old copy, so fetch it with a cache-buster and
+    // pass it as `config` — which also stops the library fetching its own.
     async function fetchConfig() {
       const url = "https://huggingface.co/" + MODEL + "/resolve/main/config.json?v=" + Date.now();
       const res = await fetch(url);
@@ -223,14 +399,13 @@
       return gen;
     }
 
+    // ---------- boot ----------
     let generator = null;
     let device = navigator.gpu ? "webgpu" : "wasm";
     let config = null;
-    try {
-      config = await fetchConfig();
-    } catch (err) {
-      log("config fetch failed, falling back to the library's own: " + (err && err.message ? err.message : String(err)));
-    }
+    try { config = await fetchConfig(); }
+    catch (err) { log("config fetch failed, using the library's own: " + (err && err.message ? err.message : String(err))); }
+
     try {
       generator = await load(device, config);
     } catch (err) {
@@ -248,10 +423,17 @@
       progressEl.hidden = true;
       warn.hidden = true;
       go.disabled = false;
+      loadExample(EXAMPLES[0]);
     }
 
-    sample.addEventListener("click", () => { input.value = SAMPLE; });
+    clear.addEventListener("click", () => {
+      input.value = "";
+      output.textContent = "";
+      say("Cleared.");
+      input.focus();
+    });
 
+    // ---------- rewrite ----------
     go.addEventListener("click", async () => {
       const text = input.value.trim();
       if (!text || !generator) return;
