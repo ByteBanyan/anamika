@@ -17,6 +17,9 @@
     button:disabled { opacity: 0.5; }
     .row { display: flex; gap: 8px; margin: 8px 0 16px; }
     #status { color: #666; min-height: 1.4em; }
+    #status.error { color: #b00020; white-space: pre-wrap; }
+    #log { font: 12px/1.4 ui-monospace, monospace; background: #f6f6f6; border: 1px solid #ccc; border-radius: 8px; padding: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
+    #log:empty { display: none; }
   </style>
 </head>
 <body>
@@ -24,67 +27,137 @@
   <p class="lead">Rewrites a passage so that no personal detail survives. The first run downloads the model into this browser.</p>
   <textarea id="input">My name is Anita Rao, I am 34, and I live at 12 Maple Street, Ottawa. Please call me at 613-555-0148 or email anita.rao@example.com about the Thursday appointment.</textarea>
   <div class="row">
-    <button id="go" type="button">Rewrite</button>
+    <button id="go" type="button" disabled>Rewrite</button>
     <button id="sample" class="secondary" type="button">Sample</button>
   </div>
   <p id="status">Loading the model…</p>
   <pre id="output"></pre>
+  <div id="log"></div>
   <script type="module">
-    import { pipeline, TextStreamer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.web.js";
+    import { pipeline, TextStreamer, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js";
 
     const MODEL = "bytebanyan/anamika-0.6b-onnx";
     const SYSTEM = "You rewrite a passage so that no personal detail survives. Remove every name, number, address, date and any combination that could single out one person. Keep the meaning and the prose. Return only the rewritten passage.";
-    const SAMPLE = document.querySelector("#input").value;
 
     const input = document.querySelector("#input");
     const output = document.querySelector("#output");
     const status = document.querySelector("#status");
     const go = document.querySelector("#go");
     const sample = document.querySelector("#sample");
-    go.disabled = true;
+    const logEl = document.querySelector("#log");
+    const SAMPLE = input.value;
 
-    const device = navigator.gpu ? "webgpu" : "wasm";
-    status.textContent = "Loading q4f16 on " + device + "…";
+    // Every step writes to the page and to the console, so a live run can be
+    // diagnosed from the browser alone.
+    const t0 = performance.now();
+    const stamp = () => ((performance.now() - t0) / 1000).toFixed(1) + "s";
+    const log = (msg, extra) => {
+      const line = "[" + stamp() + "] " + msg;
+      console.log(line, extra === undefined ? "" : extra);
+      logEl.textContent += line + "\n";
+      logEl.scrollTop = logEl.scrollHeight;
+    };
+    const say = (msg) => { status.className = ""; status.textContent = msg; };
+    const fail = (err) => {
+      status.className = "error";
+      status.textContent = "Failed: " + (err && err.message ? err.message : String(err));
+      log("ERROR " + (err && err.stack ? err.stack : String(err)));
+    };
 
-    const generator = await pipeline("text-generation", MODEL, {
-      dtype: "q4f16",
-      device,
-      progress_callback: (p) => {
-        if (!p || p.status !== "progress") return;
-        const pct = p.progress == null ? "" : " " + Math.round(p.progress) + "%";
-        status.textContent = "Downloading " + (p.file || "weights") + pct;
-      },
-    });
+    log("page loaded, transformers.js " + (env.version || "unknown"));
+    log("navigator.gpu present: " + Boolean(navigator.gpu));
+    if (navigator.gpu) {
+      navigator.gpu.requestAdapter()
+        .then((a) => log("webgpu adapter: " + (a ? "available" : "null")))
+        .catch((e) => log("webgpu adapter request failed: " + e.message));
+    }
 
-    status.textContent = "Ready on " + device + ".";
-    go.disabled = false;
+    let lastFile = "";
+    const progress = (p) => {
+      if (!p) return;
+      if (p.status === "progress" && p.file) {
+        if (p.file !== lastFile) { lastFile = p.file; log("downloading " + p.file); }
+        if (p.progress != null) {
+          const pct = Math.round(p.progress);
+          say("Downloading " + p.file + " " + pct + "%");
+          if (pct % 25 === 0) log("  " + p.file + " " + pct + "%");
+        }
+      } else if (p.status === "done" && p.file) {
+        log("downloaded " + p.file);
+        say("Loaded " + p.file);
+      } else if (p.status === "initiate" && p.file) {
+        log("initiate " + p.file);
+      }
+    };
+
+    async function load(device) {
+      log("loading pipeline on " + device + " with dtype q4f16");
+      const started = performance.now();
+      const gen = await pipeline("text-generation", MODEL, {
+        dtype: "q4f16",
+        device,
+        progress_callback: progress,
+      });
+      log("pipeline ready on " + device + " in " + ((performance.now() - started) / 1000).toFixed(1) + "s");
+      return gen;
+    }
+
+    let generator = null;
+    let device = "webgpu";
+    try {
+      generator = await load("webgpu");
+    } catch (err) {
+      log("webgpu load failed: " + (err && err.message ? err.message : String(err)));
+      console.warn(err);
+      device = "wasm";
+      try {
+        generator = await load("wasm");
+      } catch (err2) {
+        fail(err2);
+      }
+    }
+
+    if (generator) {
+      say("Ready on " + device + ".");
+      log("ready, device=" + device);
+      go.disabled = false;
+    }
 
     sample.addEventListener("click", () => { input.value = SAMPLE; });
 
     go.addEventListener("click", async () => {
       const text = input.value.trim();
-      if (!text) return;
+      if (!text || !generator) return;
       go.disabled = true;
       output.textContent = "";
-      status.textContent = "Rewriting…";
+      say("Rewriting…");
+      const started = performance.now();
+      let chars = 0;
       try {
+        const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: text }];
+        const prompt = generator.tokenizer.apply_chat_template(messages, {
+          tokenize: false,
+          add_generation_prompt: true,
+          enable_thinking: false,
+        });
+        log("input chars=" + text.length + " prompt chars=" + prompt.length + " device=" + device);
         const streamer = new TextStreamer(generator.tokenizer, {
           skip_prompt: true,
           skip_special_tokens: true,
-          callback_function: (chunk) => { output.textContent += chunk; },
+          callback_function: (chunk) => { chars += chunk.length; output.textContent += chunk; },
         });
-        await generator(
-          [{ role: "system", content: SYSTEM }, { role: "user", content: text }],
-          {
-            max_new_tokens: 200,
-            do_sample: false,
-            tokenizer_encode_kwargs: { enable_thinking: false },
-            streamer,
-          },
-        );
-        status.textContent = "Done.";
+        const out = await generator(prompt, {
+          max_new_tokens: 200,
+          do_sample: false,
+          streamer,
+        });
+        const secs = (performance.now() - started) / 1000;
+        const toks = out && out[0] && out[0].generated_token_ids ? out[0].generated_token_ids.length : null;
+        log("generated " + (toks == null ? "?" : toks) + " tokens, " + chars + " chars in " + secs.toFixed(1) + "s"
+            + (toks ? " (" + (toks / secs).toFixed(1) + " tok/s)" : ""));
+        say("Done on " + device + " in " + secs.toFixed(1) + "s.");
       } catch (err) {
-        status.textContent = "Failed: " + (err && err.message ? err.message : err);
+        fail(err);
       } finally {
         go.disabled = false;
       }
