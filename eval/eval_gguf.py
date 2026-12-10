@@ -131,16 +131,30 @@ def main() -> None:
     # Offload every layer to the GPU. Without -ngl llama-server runs CPU-only, which is
     # why the first GGUF eval took 30 tok/s on an A10G that was sitting idle.
     ngl = os.environ.get("GGUF_NGL", "99")
+    # Capture stderr instead of discarding it. The 2026-12-10 run died on
+    # "llama-server did not become ready" after 15 minutes with no diagnostic,
+    # because stderr went to DEVNULL. One file, printed on failure, fixes that.
+    log_path = Path(os.environ.get("LLAMA_SERVER_LOG", "/tmp/llama-server.log"))
+    log = log_path.open("w")
     server = subprocess.Popen(
         [os.environ.get("LLAMA_SERVER", "/opt/llama/llama-server"), "-m", str(gguf),
          "--host", "127.0.0.1",
          "--port", str(port), "-np", str(conc), "-c", str(4096 * conc),
          "--no-webui", "-ngl", ngl, "-t", str(os.cpu_count() or 4)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL, stderr=log,
     )
     try:
         t0 = time.time()
-        wait_ready(port)
+        try:
+            wait_ready(port)
+        except RuntimeError:
+            log.flush()
+            tail = log_path.read_text(errors="replace").splitlines()[-40:]
+            print("llama-server stderr tail:", flush=True)
+            for line in tail:
+                print("  | " + line, flush=True)
+            raise
+
         print(f"llama-server ready in {time.time() - t0:.0f}s "
               f"({gguf.name}, {conc} slots, mode={mode})", flush=True)
 
@@ -158,7 +172,14 @@ def main() -> None:
             if done % 100 == 0:
                 rate = done / max(time.time() - t_start, 1e-9)
                 print(f"{done}/{len(rows)}  {rate * 60:.0f} rows/min", flush=True)
-            return {"input": row["input"], "gold": gold_of(row), "prediction": pred}
+            # `uid` and `insertions` are what score_leak.py and score_fidelity.py read.
+            # run_predictions.py emits both; without them a GGUF run produces predictions
+            # that no scorer can consume, which is why no GGUF number has ever existed.
+            return {"uid": row.get("uid", ""),
+                    "input": row["input"],
+                    "gold": gold_of(row),
+                    "prediction": pred,
+                    "insertions": row.get("insertions", [])}
 
         with ThreadPoolExecutor(max_workers=conc) as pool:
             results = list(pool.map(work, rows))
