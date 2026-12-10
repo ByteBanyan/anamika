@@ -35,7 +35,7 @@ from pathlib import Path
 
 BASE = "Qwen/Qwen3-0.6B"
 ADAPTER = "bytebanyan/anamika-0.6b"
-SUB = "checkpoint-551"
+SUB = "checkpoint-624"
 
 COPY = ("config.json", "generation_config.json", "tokenizer.json",
         "tokenizer_config.json", "special_tokens_map.json", "vocab.json",
