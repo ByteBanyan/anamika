@@ -420,3 +420,38 @@ subset of the 1,000. Treat 81.0% as the like-for-like base figure for the 300-ro
 
 This closes the gap recorded under "finalization": the base, clinical-only and mixed general-prose
 cells are now all three seeds on the same 300 rows.
+
+### 2026-12-10 — GGUF Q8_0 and Q4_K_M, local Metal
+
+Harness `gguf-q8-metal` / `gguf-q4-metal`. Same prompts and greedy decoding as
+`eval/eval_gguf.py`: raw chat template, `enable_thinking=False`, temperature 0,
+top_k 1, 200 new tokens, stop at `<|im_end|>`. Metal, not CUDA, so these numbers
+are a separate harness from `gguf-*-cuda`. Data: `eval/heldout.jsonl`, 2,503 rows.
+
+**Environment.** MacBook Pro (Mac14,9). Apple M2 Pro, 10 CPU cores (6 performance,
+4 efficiency), 16-core GPU, 16 GB unified memory, Metal 4. macOS 26.6.2 (25G83),
+Darwin aarch64. llama.cpp `1.1.1-dev` build 13112, commit `0a59041a3`, built with
+AppleClang 21.0.0.21000101, binary `~/.local/bin/llama server`. Server flags:
+`-ngl 99 -np 8 -c 32768 -t 10 --no-webui` (4,096 tokens per slot, all layers on
+Metal). Python 3.13.1 (Clang 16.0.0). Chat template rendered with transformers
+5.27.0 and jinja2 3.1.6; PyTorch was not installed. huggingface_hub 2.7.0.
+Tokenizer `bytebanyan/anamika-0.6b-onnx`. Weights `bytebanyan/anamika-0.6b-gguf`:
+`anamika-Q8_0.gguf` (639,446,880 bytes), `anamika-Q4_K_M.gguf` (396,704,608 bytes).
+
+| model | quant | leak | row_clean | leaked/spans | token_f1 | retention | length_ratio |
+|---|---|---|---|---|---|---|---|
+| anamika | Q8_0 | 0.10% | 99.7% | 7/7066 | 0.9223 | 85.54% | 0.7687 |
+| anamika | Q4_K_M | 0.17% | 99.6% | 12/7066 | 0.9222 | 85.54% | 0.7688 |
+
+### 2026-12-10 — GGUF on the frozen 300 non-medical rows
+
+The GGUF table above is the clinical `heldout.jsonl` only (2,503 rows). This is
+the other split: `eval/nonmedical_frozen300.jsonl`, 300 rows held out of the
+general-prose set and never trained on. Same machine, server flags, tokenizer,
+and greedy decoding as the clinical GGUF entry above. Scored separately so the
+boilerplate cutoff stays the one used for the torch prose numbers.
+
+| model | quant | rows | leak | row_clean | leaked/spans | token_f1 | retention | length_ratio |
+|---|---|---|---|---|---|---|---|---|
+| anamika | Q8_0 | 300 | 1.46% | 95.7% | 13/893 | 0.9506 | 91.31% | 0.8017 |
+| anamika | Q4_K_M | 300 | 1.57% | 95.7% | 14/893 | 0.9489 | 91.04% | 0.7993 |

@@ -22,9 +22,11 @@ suppressed.
 """
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -40,6 +42,43 @@ TOKENIZER_SRC = os.environ.get("TOKENIZER_SRC", "bytebanyan/anamika-0.6b-onnx")
 STOP = ["<|im_end|>", "<|endoftext|>"]
 
 _TOK = None
+
+
+def resolve_llama() -> list[str]:
+    """Argv prefix for the local llama.cpp server.
+
+    Homebrew and the upstream build ship `llama-server`. The 1.x CLI installed at
+    ~/.local/bin/llama is the same binary with a `server` subcommand.
+    """
+    explicit = os.environ.get("LLAMA_SERVER") or os.environ.get("LLAMA_BIN")
+    if explicit:
+        binary = explicit
+    else:
+        candidates = [
+            str(Path.home() / ".local/bin/llama"),
+            "/opt/llama/llama-server",
+            "/opt/llama/build/bin/llama-server",
+        ]
+        binary = next((c for c in candidates if Path(c).is_file()), None)
+        if binary is None:
+            binary = shutil.which("llama-server") or shutil.which("llama")
+    if not binary:
+        raise SystemExit("llama.cpp not found; set LLAMA_SERVER to the binary")
+    argv = [binary]
+    if Path(binary).name.lower() in {"llama", "llama.exe"}:
+        argv.append("server")
+    return argv
+
+
+def publish_progress(path: str, payload: dict) -> None:
+    if not path:
+        return
+    dest = Path(path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # One file per writer. Slots finish together and used to race on a shared temp name.
+    tmp = dest.with_name(f".{dest.name}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(payload))
+    tmp.replace(dest)
 
 
 def build_prompt(text: str) -> str:
@@ -130,19 +169,24 @@ def main() -> None:
     port = free_port()
     # Offload every layer to the GPU. Without -ngl llama-server runs CPU-only, which is
     # why the first GGUF eval took 30 tok/s on an A10G that was sitting idle.
+    # On Apple Silicon the same flag selects Metal.
     ngl = os.environ.get("GGUF_NGL", "99")
+    # Total context is split across slots. GGUF_SLOT_CTX is tokens per slot.
+    slot_ctx = int(os.environ.get("GGUF_SLOT_CTX", "4096"))
     # Capture stderr instead of discarding it. The 2026-12-10 run died on
     # "llama-server did not become ready" after 15 minutes with no diagnostic,
     # because stderr went to DEVNULL. One file, printed on failure, fixes that.
     log_path = Path(os.environ.get("LLAMA_SERVER_LOG", "/tmp/llama-server.log"))
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     log = log_path.open("w")
-    server = subprocess.Popen(
-        [os.environ.get("LLAMA_SERVER", "/opt/llama/llama-server"), "-m", str(gguf),
-         "--host", "127.0.0.1",
-         "--port", str(port), "-np", str(conc), "-c", str(4096 * conc),
-         "--no-webui", "-ngl", ngl, "-t", str(os.cpu_count() or 4)],
-        stdout=subprocess.DEVNULL, stderr=log,
-    )
+    cmd = resolve_llama() + [
+        "-m", str(gguf),
+        "--host", "127.0.0.1",
+        "--port", str(port), "-np", str(conc), "-c", str(slot_ctx * conc),
+        "--no-webui", "-ngl", ngl, "-t", str(os.cpu_count() or 4),
+    ]
+    print("llama-server:", " ".join(cmd), flush=True)
+    server = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=log)
     try:
         t0 = time.time()
         try:
@@ -162,39 +206,91 @@ def main() -> None:
             build_prompt(rows[0]["input"])  # warm the tokenizer before timing
         print(f"prompt mode: {mode}", flush=True)
 
-        done = 0
+        progress_path = os.environ.get("PROGRESS_JSON", "")
+        state = {"done": 0, "empty": 0, "errors": 0}
+        lock = threading.Lock()
         t_start = time.time()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out_f = out.open("w")
+
+        def snapshot() -> None:
+            with lock:
+                done = state["done"]
+                empty = state["empty"]
+                errors = state["errors"]
+            elapsed = max(time.time() - t_start, 1e-9)
+            rate = done / elapsed
+            remaining = len(rows) - done
+            publish_progress(progress_path, {
+                "phase": "predict",
+                "gguf": gguf.name,
+                "out": str(out),
+                "done": done,
+                "total": len(rows),
+                "empty": empty,
+                "errors": errors,
+                "rows_per_min": round(rate * 60, 2),
+                "eta_sec": round(remaining / rate) if done else None,
+                "elapsed_sec": round(elapsed),
+                "mode": mode,
+                "concurrency": conc,
+                "updated": time.time(),
+            })
+
+        snapshot()
 
         def work(row):
-            nonlocal done
-            pred = ask(port, row["input"], mode)
-            done += 1
-            if done % 100 == 0:
-                rate = done / max(time.time() - t_start, 1e-9)
-                print(f"{done}/{len(rows)}  {rate * 60:.0f} rows/min", flush=True)
+            err = ""
+            try:
+                pred = ask(port, row["input"], mode)
+            except Exception as e:  # noqa: BLE001 - one bad row must not drop the run
+                pred = ""
+                err = str(e)
             # `uid` and `insertions` are what score_leak.py and score_fidelity.py read.
             # run_predictions.py emits both; without them a GGUF run produces predictions
             # that no scorer can consume, which is why no GGUF number has ever existed.
-            return {"uid": row.get("uid", ""),
-                    "input": row["input"],
-                    "gold": gold_of(row),
-                    "prediction": pred,
-                    "insertions": row.get("insertions", [])}
+            rec = {"uid": row.get("uid", ""),
+                   "input": row["input"],
+                   "gold": gold_of(row),
+                   "prediction": pred,
+                   "insertions": row.get("insertions", [])}
+            if err:
+                rec["error"] = err
+            line = json.dumps(rec, ensure_ascii=False) + "\n"
+            with lock:
+                out_f.write(line)
+                out_f.flush()
+                state["done"] += 1
+                if not pred.strip():
+                    state["empty"] += 1
+                if err:
+                    state["errors"] += 1
+                done = state["done"]
+            if done == 1 or done % 25 == 0 or done == len(rows):
+                elapsed = max(time.time() - t_start, 1e-9)
+                print(f"{done}/{len(rows)}  {done / elapsed * 60:.0f} rows/min"
+                      + (f"  ERR {err[:160]}" if err else ""), flush=True)
+            snapshot()
+            return rec
 
-        with ThreadPoolExecutor(max_workers=conc) as pool:
-            results = list(pool.map(work, rows))
-
-        with out.open("w") as f:
-            for r in results:
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        try:
+            with ThreadPoolExecutor(max_workers=conc) as pool:
+                results = list(pool.map(work, rows))
+        finally:
+            out_f.close()
 
         empty = sum(1 for r in results if not r["prediction"].strip())
+        errors = sum(1 for r in results if r.get("error"))
         exact = sum(1 for r in results
                     if r["prediction"].strip() == r["gold"].strip())
         words = [len(r["prediction"].split()) for r in results]
-        print(f"wrote {out}: {len(results)} rows, empty={empty}, exact_gold={exact}, "
+        print(f"wrote {out}: {len(results)} rows, empty={empty}, errors={errors}, "
+              f"exact_gold={exact}, "
               f"mean_words={sum(words) / len(words):.0f}, max_words={max(words)}", flush=True)
         print(f"elapsed {time.time() - t_start:.0f}s", flush=True)
+        if errors:
+            print(f"ERRORS {errors}/{len(results)} — refusing a partial score", flush=True)
+            sys.exit(2)
     finally:
         server.terminate()
         try:
