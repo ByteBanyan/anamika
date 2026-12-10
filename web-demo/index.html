@@ -5,34 +5,139 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anamika</title>
   <style>
-    :root { color-scheme: light dark; }
-    body { font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; margin: 2rem auto; max-width: 720px; padding: 0 1rem 3rem; }
-    h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
-    p.lead { color: #666; margin-top: 0; }
-    textarea, pre { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid #ccc; border-radius: 8px; padding: 10px; }
-    textarea { min-height: 140px; }
-    pre { min-height: 140px; white-space: pre-wrap; background: #f6f6f6; }
-    button { font: inherit; padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid #222; background: #222; color: #fff; }
-    button.secondary { background: transparent; color: inherit; }
-    button:disabled { opacity: 0.5; }
-    .row { display: flex; gap: 8px; margin: 8px 0 16px; }
-    #status { color: #666; min-height: 1.4em; }
-    #status.error { color: #b00020; white-space: pre-wrap; }
-    #log { font: 12px/1.4 ui-monospace, monospace; background: #f6f6f6; border: 1px solid #ccc; border-radius: 8px; padding: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
-    #log:empty { display: none; }
+    :root {
+      --bg: #ffffff;
+      --fg: #14161a;
+      --muted: #5b6470;
+      --line: #d5d9df;
+      --panel: #f2f4f7;
+      --input-bg: #ffffff;
+      --accent: #3b3bd8;
+      --accent-fg: #ffffff;
+      --warn-bg: #fff6e0;
+      --warn-fg: #7a4b00;
+      --warn-line: #e8c274;
+      --err: #b00020;
+      --track: #e3e6ea;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e1014;
+        --fg: #e8eaed;
+        --muted: #9aa3ad;
+        --line: #2a2f38;
+        --panel: #171a20;
+        --input-bg: #171a20;
+        --accent: #7b7bf0;
+        --accent-fg: #0e1014;
+        --warn-bg: #2a2213;
+        --warn-fg: #f0c674;
+        --warn-line: #5c4718;
+        --err: #ff8a9b;
+        --track: #262b33;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font: 16px/1.5 ui-sans-serif, system-ui, sans-serif;
+      margin: 0 auto; max-width: 760px; padding: 2rem 1rem 4rem;
+      background: var(--bg); color: var(--fg);
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
+    .lead { color: var(--muted); margin: 0 0 1.25rem; }
+    label { display: block; font-size: .8rem; font-weight: 600; text-transform: uppercase;
+            letter-spacing: .06em; color: var(--muted); margin-bottom: .35rem; }
+    textarea {
+      width: 100%; min-height: 140px; font: inherit; padding: .7rem .8rem;
+      background: var(--input-bg); color: var(--fg);
+      border: 1px solid var(--line); border-radius: 10px; resize: vertical;
+    }
+    textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .out {
+      width: 100%; min-height: 140px; padding: .7rem .8rem; margin: 0;
+      background: var(--panel); color: var(--fg);
+      border: 1px solid var(--line); border-radius: 10px;
+      white-space: pre-wrap; word-break: break-word; font: inherit;
+    }
+    .out:empty::before { content: "The rewrite appears here."; color: var(--muted); }
+    .row { display: flex; gap: .5rem; align-items: center; margin: 1rem 0 .75rem; flex-wrap: wrap; }
+    button {
+      font: inherit; font-weight: 600; padding: .5rem 1rem; border-radius: 9px;
+      border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); cursor: pointer;
+    }
+    button.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+    button:disabled { opacity: .45; cursor: progress; }
+    .warn {
+      display: flex; gap: .6rem; align-items: flex-start;
+      background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-line);
+      border-radius: 10px; padding: .7rem .8rem; margin-bottom: 1rem; font-size: .92rem;
+    }
+    .warn[hidden] { display: none; }
+    .warn b { font-weight: 700; }
+    .progress { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; margin: .6rem 0 .2rem; }
+    .progress[hidden] { display: none; }
+    .bar { height: 100%; width: 0%; background: var(--accent); border-radius: 99px; transition: width .2s linear; }
+    .status { color: var(--muted); font-size: .9rem; min-height: 1.4em; margin: .25rem 0 0; }
+    .status.err { color: var(--err); white-space: pre-wrap; }
+    .field { margin-bottom: 1.1rem; }
+    details.log {
+      margin-top: 1.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+    }
+    details.log > summary {
+      cursor: pointer; padding: .6rem .8rem; font-size: .82rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .06em; color: var(--muted); list-style: none;
+    }
+    details.log > summary::-webkit-details-marker { display: none; }
+    details.log > summary::before { content: "▸ "; }
+    details.log[open] > summary::before { content: "▾ "; }
+    details.log pre {
+      margin: 0; padding: 0 .8rem .8rem; max-height: 260px; overflow: auto;
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--fg); white-space: pre-wrap; word-break: break-word;
+    }
+    footer { margin-top: 1.75rem; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+    a { color: var(--accent); }
   </style>
 </head>
 <body>
   <h1>Anamika</h1>
-  <p class="lead">Rewrites a passage so that no personal detail survives. The first run downloads the model into this browser.</p>
-  <textarea id="input">My name is Anita Rao, I am 34, and I live at 12 Maple Street, Ottawa. Please call me at 613-555-0148 or email anita.rao@example.com about the Thursday appointment.</textarea>
+  <p class="lead">Rewrites a passage so that no personal detail survives. The model runs in your browser.</p>
+
+  <div class="warn" id="warn">
+    <span aria-hidden="true">⏳</span>
+    <span><b>First run downloads 652 MB</b> into this browser and takes a minute or two on a normal
+    connection. Later visits reuse it from cache.</span>
+  </div>
+
+  <div class="field">
+    <label for="input">Passage</label>
+    <textarea id="input">My name is Anita Rao, I am 34, and I live at 12 Maple Street, Ottawa. Please call me at 613-555-0148 or email anita.rao@example.com about the Thursday appointment.</textarea>
+  </div>
+
   <div class="row">
     <button id="go" type="button" disabled>Rewrite</button>
-    <button id="sample" class="secondary" type="button">Sample</button>
+    <button id="sample" class="ghost" type="button">Reset sample</button>
   </div>
-  <p id="status">Loading the model…</p>
-  <pre id="output"></pre>
-  <div id="log"></div>
+
+  <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
+  <p class="status" id="status">Starting…</p>
+
+  <div class="field" style="margin-top:1.1rem">
+    <label>Rewrite</label>
+    <pre class="out" id="output"></pre>
+  </div>
+
+  <details class="log" id="logbox">
+    <summary>Log</summary>
+    <pre id="log"></pre>
+  </details>
+
+  <footer>
+    Measured on the shipped bytes: 0.10% leak on 2,503 clinical rows, 1.46% on 300 prose rows
+    (GGUF Q8_0 reference). Apache-2.0.
+    <a href="https://huggingface.co/bytebanyan/anamika-0.6b" target="_blank" rel="noopener">Model card</a>
+  </footer>
+
   <script type="module">
     import { pipeline, TextStreamer, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js";
 
@@ -41,14 +146,15 @@
 
     const input = document.querySelector("#input");
     const output = document.querySelector("#output");
-    const status = document.querySelector("#status");
+    const statusEl = document.querySelector("#status");
     const go = document.querySelector("#go");
     const sample = document.querySelector("#sample");
+    const warn = document.querySelector("#warn");
+    const progressEl = document.querySelector("#progress");
+    const bar = document.querySelector("#bar");
     const logEl = document.querySelector("#log");
     const SAMPLE = input.value;
 
-    // Every step writes to the page and to the console, so a live run can be
-    // diagnosed from the browser alone.
     const t0 = performance.now();
     const stamp = () => ((performance.now() - t0) / 1000).toFixed(1) + "s";
     const log = (msg, extra) => {
@@ -57,69 +163,63 @@
       logEl.textContent += line + "\n";
       logEl.scrollTop = logEl.scrollHeight;
     };
-    const say = (msg) => { status.className = ""; status.textContent = msg; };
+    const say = (msg, isErr) => {
+      statusEl.className = isErr ? "status err" : "status";
+      statusEl.textContent = msg;
+    };
     const fail = (err) => {
-      status.className = "error";
-      status.textContent = "Failed: " + (err && err.message ? err.message : String(err));
-      log("ERROR " + (err && err.stack ? err.stack : String(err)));
+      const msg = err && err.message ? err.message : String(err);
+      say("Failed: " + msg, true);
+      progressEl.hidden = true;
+      log("ERROR " + (err && err.stack ? err.stack : msg));
     };
 
     log("page loaded, transformers.js " + (env.version || "unknown"));
-    log("navigator.gpu present: " + Boolean(navigator.gpu));
-    if (navigator.gpu) {
-      navigator.gpu.requestAdapter()
-        .then((a) => log("webgpu adapter: " + (a ? "available" : "null")))
-        .catch((e) => log("webgpu adapter request failed: " + e.message));
-    }
+    log("navigator.gpu: " + Boolean(navigator.gpu));
 
-    let lastFile = "";
+    let seen = new Map();
     const progress = (p) => {
       if (!p) return;
       if (p.status === "progress" && p.file) {
-        if (p.file !== lastFile) { lastFile = p.file; log("downloading " + p.file); }
-        if (p.progress != null) {
-          const pct = Math.round(p.progress);
-          say("Downloading " + p.file + " " + pct + "%");
-          if (pct % 25 === 0) log("  " + p.file + " " + pct + "%");
-        }
+        if (!seen.has(p.file)) { seen.set(p.file, 0); log("downloading " + p.file); }
+        const pct = Math.round(p.progress || 0);
+        if (pct - (seen.get(p.file) || 0) >= 25) { seen.set(p.file, pct); log("  " + p.file + " " + pct + "%"); }
+        progressEl.hidden = false;
+        bar.style.width = pct + "%";
+        say("Downloading " + p.file.split("/").pop() + " — " + pct + "%");
       } else if (p.status === "done" && p.file) {
         log("downloaded " + p.file);
-        say("Loaded " + p.file);
       } else if (p.status === "initiate" && p.file) {
         log("initiate " + p.file);
       }
     };
 
     async function load(device) {
-      log("loading pipeline on " + device + " with dtype q4f16");
+      log("loading pipeline, device=" + device + ", dtype=q4f16");
       const started = performance.now();
-      const gen = await pipeline("text-generation", MODEL, {
-        dtype: "q4f16",
-        device,
-        progress_callback: progress,
-      });
+      const gen = await pipeline("text-generation", MODEL, { dtype: "q4f16", device, progress_callback: progress });
       log("pipeline ready on " + device + " in " + ((performance.now() - started) / 1000).toFixed(1) + "s");
       return gen;
     }
 
     let generator = null;
-    let device = "webgpu";
+    let device = navigator.gpu ? "webgpu" : "wasm";
     try {
-      generator = await load("webgpu");
+      generator = await load(device);
     } catch (err) {
-      log("webgpu load failed: " + (err && err.message ? err.message : String(err)));
-      console.warn(err);
-      device = "wasm";
-      try {
-        generator = await load("wasm");
-      } catch (err2) {
-        fail(err2);
+      log("load failed on " + device + ": " + (err && err.message ? err.message : String(err)));
+      if (device === "webgpu") {
+        device = "wasm";
+        try { generator = await load("wasm"); } catch (e2) { fail(e2); }
+      } else {
+        fail(err);
       }
     }
 
     if (generator) {
       say("Ready on " + device + ".");
-      log("ready, device=" + device);
+      progressEl.hidden = true;
+      warn.hidden = true;
       go.disabled = false;
     }
 
@@ -136,23 +236,17 @@
       try {
         const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: text }];
         const prompt = generator.tokenizer.apply_chat_template(messages, {
-          tokenize: false,
-          add_generation_prompt: true,
-          enable_thinking: false,
+          tokenize: false, add_generation_prompt: true, enable_thinking: false,
         });
-        log("input chars=" + text.length + " prompt chars=" + prompt.length + " device=" + device);
+        log("request: input=" + text.length + " chars, prompt=" + prompt.length + " chars, device=" + device);
         const streamer = new TextStreamer(generator.tokenizer, {
-          skip_prompt: true,
-          skip_special_tokens: true,
+          skip_prompt: true, skip_special_tokens: true,
           callback_function: (chunk) => { chars += chunk.length; output.textContent += chunk; },
         });
-        const out = await generator(prompt, {
-          max_new_tokens: 200,
-          do_sample: false,
-          streamer,
-        });
+        const out = await generator(prompt, { max_new_tokens: 200, do_sample: false, streamer });
         const secs = (performance.now() - started) / 1000;
-        const toks = out && out[0] && out[0].generated_token_ids ? out[0].generated_token_ids.length : null;
+        const ids = out && out[0] && out[0].generated_token_ids;
+        const toks = ids ? ids.length : null;
         log("generated " + (toks == null ? "?" : toks) + " tokens, " + chars + " chars in " + secs.toFixed(1) + "s"
             + (toks ? " (" + (toks / secs).toFixed(1) + " tok/s)" : ""));
         say("Done on " + device + " in " + secs.toFixed(1) + "s.");

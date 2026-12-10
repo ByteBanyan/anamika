@@ -68,8 +68,13 @@ def merge(merged: Path) -> None:
     cfg = json.loads(cfg_path.read_text())
     cfg["dtype"] = "float16"
     cfg["torch_dtype"] = "float16"
+    # transformers.js builds the KV cache from config.kv_cache_dtype, defaulting to float32.
+    # Against an fp16 graph that feed is rejected outright: "Unexpected input data type.
+    # Actual: (tensor(float)), expected: (tensor(float16))". Declare it here so the deployed
+    # config.json carries the right type.
+    cfg["kv_cache_dtype"] = "float16"
     cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
-    print(f"merged -> {merged} (config dtype {cfg['dtype']}/{cfg['torch_dtype']})", flush=True)
+    print(f"merged -> {merged} (config dtype {cfg['dtype']}/{cfg['torch_dtype']}, kv cache {cfg['kv_cache_dtype']})", flush=True)
 
     embed_chat_template(merged)
 
