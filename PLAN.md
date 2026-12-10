@@ -13,12 +13,13 @@ the quality curve, measured against the PyTorch merged fp16 baseline. One seed. 
 | 3 | Convert merged model to GGUF f16 | HF Job `cpu-xl` | llama.cpp is CPU-native by design | ~$0.50 |
 | 4 | Quantize GGUF to Q8_0 and Q4_K_M | same job as 3 | `llama-quantize` is a CPU pass over the f16 file | (included) |
 | 5 | Publish the three artifacts | local VM | `hf upload`, xet dedupe, no compute | $0 |
-| 6 | Benchmark: 4 builds x 2 held-out sets, 1 seed | HF Job `h200` | 5M output tokens; GPU turns 20 hours into 20 minutes | ~$2 |
+| 6 | Quality: 4 builds x 2 held-out sets, 1 seed | HF Job `h200` | 5M output tokens; GPU turns 20 hours into 20 minutes | ~$2 |
+| 6b | Latency: q4f16 ONNX and both GGUFs | HF Job `a10g-small` | server latency, batched | ~$1 |
 | 7 | Tabulate and chart | local VM | pandas and a plotting script | $0 |
 | 8 | Paper | local VM | writing, plus a LaTeX build | $0 |
 | 9 | Gradio Space on q4f16 ONNX | HF Spaces CPU | the demo target is CPU inference, so measure it where it ships | free tier |
 
-**Total: about $3.30.** Everything but the benchmark is a few cents.
+**Total: about $4.30.** Everything but the benchmark is a few cents.
 
 ## Builds produced
 
