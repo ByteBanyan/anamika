@@ -57,7 +57,7 @@ mv llama-b13146 llama-bin
 ls -la llama-bin/llama-server llama-bin/libggml-cuda.so
 
 echo '===== fetch GGUF ====='
-python - <<'PY'
+python3 - <<'PY'
 from huggingface_hub import hf_hub_download
 for f in ('anamika-Q8_0.gguf', 'anamika-Q4_K_M.gguf'):
     print('got', hf_hub_download('$GGUF_REPO', f, local_dir='/tmp'))
@@ -65,20 +65,20 @@ PY
 
 for SET in heldout heldout_nonmedical; do
   echo "===== pt-fp16 on \$SET ====="
-  DATA=/data/eval/\$SET.jsonl python /src/eval/run_predictions.py \\
+  DATA=/data/eval/\$SET.jsonl python3 /src/eval/run_predictions.py \\
     --out /tmp/pred_pt_fp16_\$SET.jsonl --batch 16 --seed 0
 
   echo "===== gguf-q8_0 on \$SET ====="
-  DATA=/data/eval/\$SET.jsonl python /src/eval/eval_gguf.py \\
+  DATA=/data/eval/\$SET.jsonl python3 /src/eval/eval_gguf.py \\
     /tmp/anamika-Q8_0.gguf /tmp/pred_gguf_q8_0_\$SET.jsonl 0 8
 
   echo "===== gguf-q4_k_m on \$SET ====="
-  DATA=/data/eval/\$SET.jsonl python /src/eval/eval_gguf.py \\
+  DATA=/data/eval/\$SET.jsonl python3 /src/eval/eval_gguf.py \\
     /tmp/anamika-Q4_K_M.gguf /tmp/pred_gguf_q4_k_m_\$SET.jsonl 0 8
 done
 
 echo '===== upload predictions ====='
-python - <<'PY'
+python3 - <<'PY'
 import glob, os
 from huggingface_hub import HfApi
 api = HfApi()
