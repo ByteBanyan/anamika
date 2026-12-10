@@ -329,6 +329,7 @@
       b.addEventListener("click", () => loadExample(ex));
       examplesEl.append(b);
     });
+    input.value = EXAMPLES[0].text;
 
     // ---------- logging ----------
     const t0 = performance.now();
@@ -423,7 +424,6 @@
       progressEl.hidden = true;
       warn.hidden = true;
       go.disabled = false;
-      loadExample(EXAMPLES[0]);
     }
 
     clear.addEventListener("click", () => {
