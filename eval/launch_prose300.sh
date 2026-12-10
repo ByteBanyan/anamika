@@ -20,7 +20,7 @@ cd /repo
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 DATA=datasets/data/eval/nonmedical_frozen300.jsonl
-ADAPTER=kspviswaphd/anamika-0.6b
+ADAPTER=bytebanyan/anamika-0.6b
 mkdir -p /tmp/ev300
 
 score() {  # $1 tag  $2 extra args
@@ -63,7 +63,7 @@ python - <<'PY'
 from huggingface_hub import HfApi
 api = HfApi()
 api.upload_folder(folder_path="/tmp/ev300", path_in_repo="eval/prose300",
-                  repo_id="kspviswaphd/anamika-corpus", repo_type="dataset",
+                  repo_id="bytebanyan/anamika-corpus", repo_type="dataset",
                   commit_message="frozen 300: base, clinical-only and mixed adapters, 3 seeds each")
 print("uploaded eval/prose300")
 PY

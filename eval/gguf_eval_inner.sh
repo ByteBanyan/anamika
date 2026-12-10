@@ -23,7 +23,7 @@ echo "===== fetch GGUF ====="
 python - <<'PY'
 from huggingface_hub import hf_hub_download
 for f in ('anamika-Q8_0.gguf', 'anamika-Q4_K_M.gguf'):
-    p = hf_hub_download('kspviswaphd/anamika-0.6b-gguf', f, local_dir='/tmp')
+    p = hf_hub_download('bytebanyan/anamika-0.6b-gguf', f, local_dir='/tmp')
     print('got', p)
 PY
 ls -la /tmp/*.gguf
@@ -73,7 +73,7 @@ from huggingface_hub import HfApi
 api = HfApi()
 for f in ('/tmp/pred_gguf_q8_0.jsonl', '/tmp/pred_gguf_q4_k_m.jsonl'):
     api.upload_file(path_or_fileobj=f, path_in_repo='eval/' + f.split('/')[-1],
-                    repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                    repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                     commit_message='gguf predictions: q8_0 and q4_k_m on the held-out split')
 print('predictions uploaded')
 PY

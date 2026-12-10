@@ -4,7 +4,7 @@
 # `$(nproc)` and the heredocs.
 set -euo pipefail
 
-REPO="kspviswaphd/anamika-0.6b-gguf"
+REPO="bytebanyan/anamika-0.6b-gguf"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -73,10 +73,10 @@ echo "===== upload ====="
 python - <<'PY'
 from huggingface_hub import HfApi
 api = HfApi()
-api.create_repo('kspviswaphd/anamika-0.6b-gguf', repo_type='model', private=True, exist_ok=True)
+api.create_repo('bytebanyan/anamika-0.6b-gguf', repo_type='model', private=True, exist_ok=True)
 for f in ('/tmp/anamika-Q8_0.gguf', '/tmp/anamika-Q4_K_M.gguf'):
     api.upload_file(path_or_fileobj=f, path_in_repo=f.split('/')[-1],
-                    repo_id='kspviswaphd/anamika-0.6b-gguf', repo_type='model',
+                    repo_id='bytebanyan/anamika-0.6b-gguf', repo_type='model',
                     commit_message='anamika-0.6b: GGUF Q8_0 and Q4_K_M for llama.cpp, Ollama, LM Studio')
 print('uploaded')
 PY
@@ -95,7 +95,7 @@ from huggingface_hub import HfApi
 api = HfApi()
 for f in ('/tmp/pred_gguf_q8_0.jsonl', '/tmp/pred_gguf_q4_k_m.jsonl'):
     api.upload_file(path_or_fileobj=f, path_in_repo='eval/' + f.split('/')[-1],
-                    repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                    repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                     commit_message='gguf predictions: q8_0 and q4_k_m on the held-out split')
 print('predictions uploaded')
 PY

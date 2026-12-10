@@ -8,7 +8,7 @@
 # plus the manifest that records the split counts and the zero-straddle evidence.
 set -euo pipefail
 
-REPO="kspviswaphd/anamika-corpus"
+REPO="bytebanyan/anamika-corpus"
 SRC="$(dirname "$0")/../datasets/data/sft"
 
 if ! command -v hf >/dev/null; then echo "hf CLI missing" >&2; exit 1; fi

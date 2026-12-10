@@ -8,7 +8,7 @@
 # VM: the fp32 export peaks near 7 GB and the VM has 3 GB free. Expect ~25 min, ~$0.40.
 set -euo pipefail
 
-REPO="kspviswaphd/anamika-0.6b-onnx"
+REPO="bytebanyan/anamika-0.6b-onnx"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 INNER="
@@ -52,7 +52,7 @@ hf jobs run \
   --name anamika-onnx-export \
   --timeout 3h \
   --secrets HF_TOKEN \
-  -v "hf://datasets/kspviswaphd/anamika-corpus:/data:ro" \
+  -v "hf://datasets/bytebanyan/anamika-corpus:/data:ro" \
   -v "$HERE:/src/export:ro" \
   public.ecr.aws/docker/library/python:3.12-slim \
   -- bash -lc "$INNER"

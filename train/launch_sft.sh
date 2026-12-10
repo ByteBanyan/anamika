@@ -17,18 +17,18 @@ set -euo pipefail
 
 MODE="${1:-smoke}"
 IMAGE="public.ecr.aws/whitecircle/halo:hopper-1.3.0"
-DATASET_REPO="kspviswaphd/anamika-corpus"
-MODEL_REPO="kspviswaphd/anamika-0.6b"
+DATASET_REPO="bytebanyan/anamika-corpus"
+MODEL_REPO="bytebanyan/anamika-0.6b"
 
 TRAIN="cd /workspace && PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py /data/config.yaml"
 
 UPLOAD="python - <<'PY'
 from huggingface_hub import HfApi
 api = HfApi()
-api.create_repo('kspviswaphd/anamika-0.6b', repo_type='model', private=True, exist_ok=True)
+api.create_repo('bytebanyan/anamika-0.6b', repo_type='model', private=True, exist_ok=True)
 api.upload_folder(
     folder_path='checkpoints/anamika-0.6b',
-    repo_id='kspviswaphd/anamika-0.6b',
+    repo_id='bytebanyan/anamika-0.6b',
     repo_type='model',
     commit_message='anamika-0.6b: LoRA adapters, one epoch over 22,642 pairs',
 )

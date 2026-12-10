@@ -17,10 +17,10 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 BASE = "Qwen/Qwen3-0.6B"
-ADAPTER = "kspviswaphd/anamika-0.6b"
+ADAPTER = "bytebanyan/anamika-0.6b"
 SUB = "checkpoint-624"
 
-DATASET = "kspviswaphd/anamika-corpus"
+DATASET = "bytebanyan/anamika-corpus"
 DATASET_FILE = "eval/heldout.jsonl"
 
 

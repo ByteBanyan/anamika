@@ -18,7 +18,7 @@
 set -euo pipefail
 
 IMAGE="public.ecr.aws/whitecircle/halo:hopper-1.3.0"
-DATASET_REPO="kspviswaphd/anamika-corpus"
+DATASET_REPO="bytebanyan/anamika-corpus"
 
 INNER="$(cat <<'EOF'
 set -euo pipefail
@@ -35,7 +35,7 @@ if [ -n "${HF_TOKEN:-}" ]; then
 from huggingface_hub import HfApi
 api = HfApi()
 api.upload_folder(folder_path='/tmp/eval', path_in_repo='eval/seed_run',
-                  repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                  repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                   commit_message='base vs anamika, 3 seeds, sampled decoding')
 print('uploaded eval/seed_run')
 PY

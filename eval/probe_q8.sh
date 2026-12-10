@@ -15,7 +15,7 @@ cp /src/eval/predict_onnx.mjs /work/predict_onnx.mjs
 echo "===== special token ids ====="
 node -e "
 import('@huggingface/transformers').then(async (m)=>{
-  const t = await m.AutoTokenizer.from_pretrained('kspviswaphd/anamika-0.6b-onnx');
+  const t = await m.AutoTokenizer.from_pretrained('bytebanyan/anamika-0.6b-onnx');
   console.log('eos_token_id =', t.eos_token_id);
   console.log('pad_token_id =', t.pad_token_id);
   console.log('bos_token_id =', t.bos_token_id);
@@ -27,7 +27,7 @@ import('@huggingface/transformers').then(async (m)=>{
 for DT in q8 fp16; do
   echo "===== $DT: 4 rows, raw ====="
   DATA=/data/eval/heldout.jsonl DEVICE=cpu MAX_NEW_TOKENS=200 \
-    node /work/predict_onnx.mjs kspviswaphd/anamika-0.6b-onnx $DT /work/probe_$DT.jsonl 4 1 2>&1 \
+    node /work/predict_onnx.mjs bytebanyan/anamika-0.6b-onnx $DT /work/probe_$DT.jsonl 4 1 2>&1 \
     | grep -E "loaded|/4|tok/s" | head -6
   echo "--- text ---"
   node -e "

@@ -39,12 +39,12 @@ api = HfApi()
 for f in ('base', 'lora'):
     api.upload_file(path_or_fileobj=f'/work/pred_{f}_fp16.jsonl',
                     path_in_repo=f'eval/pred_{f}_fp16.jsonl',
-                    repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                    repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                     commit_message=f'{f} model predictions on the held-out split (base-vs-LoRA ablation)')
     for kind in ('leak', 'fid'):
         api.upload_file(path_or_fileobj=f'/work/{kind}_{f}.json',
                         path_in_repo=f'eval/{kind}_{f}.json',
-                        repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                        repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                         commit_message=f'{kind} scores for {f}')
 print('uploaded')
 PY
@@ -70,6 +70,6 @@ fi
 
 hf jobs run --detach --flavor a10g-small --name anamika-base-vs-lora --timeout 4h \
   --secrets HF_TOKEN \
-  -v "hf://datasets/kspviswaphd/anamika-corpus:/data:ro" \
+  -v "hf://datasets/bytebanyan/anamika-corpus:/data:ro" \
   -v "$HERE/..:/src:ro" \
   "$CUDA_IMAGE" -- bash -lc "$INNER"

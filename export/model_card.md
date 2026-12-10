@@ -18,7 +18,7 @@ tags:
 - halo
 - bytebanyan
 datasets:
-- kspviswaphd/anamika-corpus
+- bytebanyan/anamika-corpus
 ---
 
 # anamika-0.6b
@@ -93,7 +93,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
 BASE = "Qwen/Qwen3-0.6B"
-ADAPTER = "kspviswaphd/anamika-0.6b"
+ADAPTER = "bytebanyan/anamika-0.6b"
 
 SYSTEM = (
     "You rewrite a passage so that no personal detail survives. Remove every name, "
@@ -140,12 +140,12 @@ python eval/score_model.py
 ```
 
 Runs the base model and this adapter at seeds 0, 1, 2, prints one JSON line per pass and a summary.
-It downloads the eval rows from [kspviswaphd/anamika-corpus](https://huggingface.co/datasets/kspviswaphd/anamika-corpus)
+It downloads the eval rows from [bytebanyan/anamika-corpus](https://huggingface.co/datasets/bytebanyan/anamika-corpus)
 and needs no token. The general-prose set is `eval/nonmedical_frozen300.jsonl` in the same repo.
 
 ## Data
 
-[kspviswaphd/anamika-corpus](https://huggingface.co/datasets/kspviswaphd/anamika-corpus), 23,342
+[bytebanyan/anamika-corpus](https://huggingface.co/datasets/bytebanyan/anamika-corpus), 23,342
 unique pairs. Clinical prose from MultiCaRe case reports, 1,000 rows of general prose generated
 across banking, travel, housing, workplace and community text, identifier values from Nemotron-PII,
 woven in by insertion. The clean passage is the target, so every pair is exact by construction and
@@ -196,7 +196,7 @@ generated with free-tier model access from OpenCode and OpenRouter.
   author       = {Viswa Kumar},
   organization = {ByteBanyan},
   year         = {2026},
-  url          = {https://huggingface.co/kspviswaphd/anamika-0.6b}
+  url          = {https://huggingface.co/bytebanyan/anamika-0.6b}
 }
 ```
 

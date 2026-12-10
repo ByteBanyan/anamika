@@ -16,8 +16,8 @@
 set -euo pipefail
 
 IMAGE="public.ecr.aws/whitecircle/halo:hopper-1.3.0"
-ADAPTER_REPO="kspviswaphd/anamika-0.6b-mixed"
-ARTIFACT_REPO="kspviswaphd/anamika-corpus"
+ADAPTER_REPO="bytebanyan/anamika-0.6b-mixed"
+ARTIFACT_REPO="bytebanyan/anamika-corpus"
 
 INNER="$(cat <<'EOF'
 set -euo pipefail
@@ -59,10 +59,10 @@ import sys
 from huggingface_hub import HfApi
 ckpt = sys.argv[1]
 api = HfApi()
-api.create_repo("kspviswaphd/anamika-0.6b-mixed", private=True, exist_ok=True)
-api.upload_folder(folder_path=ckpt, repo_id="kspviswaphd/anamika-0.6b-mixed",
+api.create_repo("bytebanyan/anamika-0.6b-mixed", private=True, exist_ok=True)
+api.upload_folder(folder_path=ckpt, repo_id="bytebanyan/anamika-0.6b-mixed",
                   commit_message="mixed adapter: clinical + 700 non-medical 5x, 1 epoch")
-print("uploaded adapter -> kspviswaphd/anamika-0.6b-mixed")
+print("uploaded adapter -> bytebanyan/anamika-0.6b-mixed")
 PY
 
 # --- sweep: 2 sets x 3 seeds -----------------------------------------------------------
@@ -116,7 +116,7 @@ python - <<'PY'
 from huggingface_hub import HfApi
 api = HfApi()
 api.upload_folder(folder_path="/tmp/ev", path_in_repo="eval/mixed_sweep",
-                  repo_id="kspviswaphd/anamika-corpus", repo_type="dataset",
+                  repo_id="bytebanyan/anamika-corpus", repo_type="dataset",
                   commit_message="mixed adapter: 6-pass sweep, predictions and scores")
 print("uploaded eval/mixed_sweep")
 PY

@@ -31,7 +31,7 @@ def main() -> None:
     ap.add_argument("--report", default="report.md")
     ap.add_argument("--sizes", default="sizes.json")
     ap.add_argument("--out", default="README.md")
-    ap.add_argument("--space", default="https://huggingface.co/spaces/kspviswaphd/anamika")
+    ap.add_argument("--space", default="https://huggingface.co/spaces/bytebanyan/anamika")
     args = ap.parse_args()
 
     rows = parse_report(Path(args.report).read_text())
@@ -78,7 +78,7 @@ clinical or narrative prose stays intact. 0.6B parameters, runs in a browser tab
 network after the weights load.
 
 - **Space (demo):** {args.space}
-- **Dataset:** [kspviswaphd/anamika-corpus](https://huggingface.co/datasets/kspviswaphd/anamika-corpus)
+- **Dataset:** [bytebanyan/anamika-corpus](https://huggingface.co/datasets/bytebanyan/anamika-corpus)
 - **Base:** Qwen/Qwen3-0.6B
 
 ## Results
@@ -113,7 +113,7 @@ training target and must score 0%. Both are in the harness as self-tests.
 ```js
 import {{ AutoTokenizer, AutoModelForCausalLM }} from "@huggingface/transformers";
 
-const model = "kspviswaphd/anamika-0.6b-onnx";
+const model = "bytebanyan/anamika-0.6b-onnx";
 const tok = await AutoTokenizer.from_pretrained(model);
 const lm = await AutoModelForCausalLM.from_pretrained(model, {{ dtype: "q4f16" }});
 
@@ -165,7 +165,7 @@ makes the leak score exact rather than a judgement call.
   title  = {{Anamika: rewriting prose so no one survives in it}},
   author = {{Kumar, Viswa}},
   year   = {{2026}},
-  note   = {{https://huggingface.co/kspviswaphd/anamika-0.6b-onnx}}
+  note   = {{https://huggingface.co/bytebanyan/anamika-0.6b-onnx}}
 }}
 ```
 """

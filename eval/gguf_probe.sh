@@ -21,7 +21,7 @@ cp build/bin/llama-server /opt/llama/llama-server
 
 python - <<'PY'
 from huggingface_hub import hf_hub_download
-hf_hub_download('kspviswaphd/anamika-0.6b-gguf', 'anamika-Q8_0.gguf', local_dir='/tmp')
+hf_hub_download('bytebanyan/anamika-0.6b-gguf', 'anamika-Q8_0.gguf', local_dir='/tmp')
 PY
 
 echo "===== smoke: the prompt that echoed before ====="

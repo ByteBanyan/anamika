@@ -28,7 +28,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 IMAGE="public.ecr.aws/whitecircle/halo:hopper-1.3.0"
-DATA_REPO="kspviswaphd/anamika-corpus"
+DATA_REPO="bytebanyan/anamika-corpus"
 BATCH="${BATCH:-48}"
 
 INNER="$(cat <<'EOF'
@@ -88,7 +88,7 @@ from huggingface_hub import hf_hub_download
 art = Path('/tmp/art')
 for name, remote in (('anamika_q8.gguf', 'anamika-Q8_0.gguf'),
                      ('anamika_q4.gguf', 'anamika-Q4_K_M.gguf')):
-    p = hf_hub_download('kspviswaphd/anamika-0.6b-gguf', remote)
+    p = hf_hub_download('bytebanyan/anamika-0.6b-gguf', remote)
     (art / name).symlink_to(p)
     print('linked', name)
 PY
@@ -105,7 +105,7 @@ ls -la /tmp/art/*.gguf
 
 echo "########## phase 2: ONNX matrix ##########"cd /code/eval
 for model in base anamika; do
-  if [ "$model" = base ]; then REPO=kspviswaphd/qwen3-0.6b-onnx-base; else REPO=kspviswaphd/anamika-0.6b-onnx; fi
+  if [ "$model" = base ]; then REPO=kspviswaphd/qwen3-0.6b-onnx-base; else REPO=bytebanyan/anamika-0.6b-onnx; fi
   for dt in fp16 int8 int4; do
     if [ "$dt" = int8 ]; then FILE=quantized; else FILE=$dt; fi
     echo "===== onnx $model $dt ====="
@@ -136,7 +136,7 @@ for model in base anamika; do
   for spec in "Q8_0:$GGUF_Q8" "Q4_K_M:$GGUF_Q4"; do
     dt="${spec%%:*}"; f="${spec#*:}"
     echo "===== gguf $model $dt ====="
-    GGUF_NGL=99 DATA=/data/eval/heldout.jsonl TOKENIZER_SRC=kspviswaphd/anamika-0.6b-onnx \
+    GGUF_NGL=99 DATA=/data/eval/heldout.jsonl TOKENIZER_SRC=bytebanyan/anamika-0.6b-onnx \
       python3 eval_gguf.py "$f" "/tmp/mx/gguf_${model}_${dt}.jsonl" 0 8 raw 2>&1 | tail -3
     python3 score_leak.py --pred "/tmp/mx/gguf_${model}_${dt}.jsonl" --out /tmp/mx/l.json >/dev/null
     python3 score_fidelity.py --pred "/tmp/mx/gguf_${model}_${dt}.jsonl" --out /tmp/mx/f.json >/dev/null
@@ -158,7 +158,7 @@ python3 - <<'PY'
 from huggingface_hub import HfApi
 api = HfApi()
 api.upload_folder(folder_path='/tmp/mx', path_in_repo='eval/matrix',
-                  repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                  repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                   commit_message='compression matrix: base vs fine-tune x ONNX fp16/int8/int4 x GGUF Q8_0/Q4_K_M')
 print('uploaded eval/matrix')
 PY

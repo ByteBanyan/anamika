@@ -36,7 +36,7 @@ SYSTEM = ("You rewrite a passage so that no personal detail survives. Remove eve
           "Keep the meaning and the prose. Return only the rewritten passage.")
 MAX_NEW_TOKENS = 200
 DATA = Path(os.environ.get("DATA", "/data/eval/heldout.jsonl"))
-TOKENIZER_SRC = os.environ.get("TOKENIZER_SRC", "kspviswaphd/anamika-0.6b-onnx")
+TOKENIZER_SRC = os.environ.get("TOKENIZER_SRC", "bytebanyan/anamika-0.6b-onnx")
 STOP = ["<|im_end|>", "<|endoftext|>"]
 
 _TOK = None

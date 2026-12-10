@@ -12,7 +12,7 @@ set -euo pipefail
 
 BASE="Qwen/Qwen3-0.6B"
 REPO="kspviswaphd/qwen3-0.6b-onnx-base"
-DATA_REPO="kspviswaphd/anamika-corpus"
+DATA_REPO="bytebanyan/anamika-corpus"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CUDA_IMAGE="nvidia/cuda:13.0.1-cudnn-runtime-ubuntu22.04"
 
@@ -89,7 +89,7 @@ from huggingface_hub import HfApi
 api = HfApi()
 api.upload_file(path_or_fileobj='/work/pred_base_fp16.jsonl',
                 path_in_repo='eval/pred_base_fp16.jsonl',
-                repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                 commit_message='base-model ablation: vanilla Qwen3-0.6B on the held-out split')
 print('uploaded base predictions')
 PY

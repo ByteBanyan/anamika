@@ -17,7 +17,7 @@ size_categories:
 
 # anamika-corpus
 
-Training and evaluation data for [anamika-0.6b](https://huggingface.co/kspviswaphd/anamika-0.6b), a 0.6B model that rewrites text so no personal detail survives.
+Training and evaluation data for [anamika-0.6b](https://huggingface.co/bytebanyan/anamika-0.6b), a 0.6B model that rewrites text so no personal detail survives.
 
 The prose is clinical case reports plus 1,000 rows of generated general prose. The identifiers are general: 55 categories covering contact details, credentials, financial records, government IDs and sensitive attributes. Only three of the 55 are medical.
 
@@ -87,7 +87,7 @@ Chat format, for training:
 ```python
 from datasets import load_dataset
 
-ds = load_dataset("kspviswaphd/anamika-corpus", data_files="train.jsonl", split="train")
+ds = load_dataset("bytebanyan/anamika-corpus", data_files="train.jsonl", split="train")
 print(ds[0]["messages"][1]["content"])
 ```
 
@@ -97,7 +97,7 @@ Raw format, for scoring:
 from huggingface_hub import hf_hub_download
 import json
 
-path = hf_hub_download("kspviswaphd/anamika-corpus", "eval/heldout.jsonl", repo_type="dataset")
+path = hf_hub_download("bytebanyan/anamika-corpus", "eval/heldout.jsonl", repo_type="dataset")
 rows = [json.loads(line) for line in open(path)]
 print(rows[0]["insertions"])   # [{"label": "tax_id", "offset": 339, "value": "987-51-2410"}, ...]
 ```

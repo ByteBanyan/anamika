@@ -7,7 +7,7 @@ whether the LoRA did anything.
 Runs two models through identical batched greedy decoding:
 
   base   Qwen/Qwen3-0.6B, vanilla
-  lora   Qwen/Qwen3-0.6B + kspviswaphd/anamika-0.6b checkpoint-624, merged
+  lora   Qwen/Qwen3-0.6B + bytebanyan/anamika-0.6b checkpoint-624, merged
 
 Both get the same system prompt and enable_thinking=False. Anything else and the
 comparison measures the harness instead of the training.
@@ -25,7 +25,7 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 BASE_ID = "Qwen/Qwen3-0.6B"
-ADAPTER = "kspviswaphd/anamika-0.6b"
+ADAPTER = "bytebanyan/anamika-0.6b"
 SUB = "checkpoint-624"
 
 SYSTEM = ("You rewrite a passage so that no personal detail survives. Remove every name, "

@@ -18,8 +18,8 @@
 # numbers are not the browser's numbers — report the CPU cross-check beside them.
 set -euo pipefail
 
-MODEL_REPO="kspviswaphd/anamika-0.6b-onnx"
-DATA_REPO="kspviswaphd/anamika-corpus"
+MODEL_REPO="bytebanyan/anamika-0.6b-onnx"
+DATA_REPO="bytebanyan/anamika-corpus"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 # ORT 1.30's nuget CUDA EP links against libcublasLt.so.13 — needs CUDA 13 + cuDNN.

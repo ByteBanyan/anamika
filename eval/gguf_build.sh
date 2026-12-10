@@ -15,7 +15,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="kspviswaphd/anamika-0.6b-gguf"
+REPO="bytebanyan/anamika-0.6b-gguf"
 
 INNER="
 set -euo pipefail
@@ -95,7 +95,7 @@ from huggingface_hub import HfApi
 api = HfApi()
 for f in ('/tmp/pred_gguf_q8_0.jsonl', '/tmp/pred_gguf_q4_k_m.jsonl'):
     api.upload_file(path_or_fileobj=f, path_in_repo='eval/' + f.split('/')[-1],
-                    repo_id='kspviswaphd/anamika-corpus', repo_type='dataset',
+                    repo_id='bytebanyan/anamika-corpus', repo_type='dataset',
                     commit_message='gguf predictions: q8_0 and q4_k_m on the held-out split')
 print('predictions uploaded')
 PY
@@ -114,6 +114,6 @@ hf jobs run \
   --timeout 3h \
   --secrets HF_TOKEN \
   -v "$HERE/..:/src:ro" \
-  -v "hf://datasets/kspviswaphd/anamika-corpus:/data:ro" \
+  -v "hf://datasets/bytebanyan/anamika-corpus:/data:ro" \
   public.ecr.aws/docker/library/python:3.12-slim \
   -- bash -lc "$INNER"

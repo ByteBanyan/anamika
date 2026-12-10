@@ -47,7 +47,7 @@ const ort=require('$ORTDIR');
 echo "===== real fp16 graph, cuda EP ====="
 python3 - <<'PY'
 from huggingface_hub import snapshot_download
-p = snapshot_download('kspviswaphd/anamika-0.6b-onnx',
+p = snapshot_download('bytebanyan/anamika-0.6b-onnx',
                       allow_patterns=['onnx/model_fp16.onnx*'],
                       local_dir='/work/model')
 print('downloaded to', p)

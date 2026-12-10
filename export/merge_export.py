@@ -34,7 +34,7 @@ import shutil
 from pathlib import Path
 
 BASE = "Qwen/Qwen3-0.6B"
-ADAPTER = "kspviswaphd/anamika-0.6b"
+ADAPTER = "bytebanyan/anamika-0.6b"
 SUB = "checkpoint-551"
 
 COPY = ("config.json", "generation_config.json", "tokenizer.json",
