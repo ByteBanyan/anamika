@@ -24,7 +24,7 @@ DATA_REPO="bytebanyan/anamika-corpus"
 GGUF_REPO="bytebanyan/anamika-0.6b-gguf"
 ONNX_REPO="bytebanyan/anamika-0.6b-onnx"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-CUDA_IMAGE="nvidia/cuda:13.0.1-cudnn-runtime-ubuntu22.04"
+CUDA_IMAGE="nvidia/cuda:13.0.1-cudnn-devel-ubuntu22.04"
 
 # ---------------------------------------------------------------- job A: torch + gguf
 build_a_inner() {
@@ -111,7 +111,7 @@ for DT in fp16 q4f16; do
   for SET in heldout heldout_nonmedical; do
     export DATA=/data/eval/\$SET.jsonl
     echo "===== onnx-\$DT on \$SET ====="
-    node /work/predict_onnx.mjs $ONNX_REPO \$DT /work/pred_onnx_\${DT}_\${SET}.jsonl 0 1
+    node /work/predict_onnx.mjs $ONNX_REPO \$DT /work/pred_onnx_\${DT}_\${SET}.jsonl 0 8
   done
 done
 
