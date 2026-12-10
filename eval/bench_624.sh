@@ -24,7 +24,12 @@ DATA_REPO="bytebanyan/anamika-corpus"
 GGUF_REPO="bytebanyan/anamika-0.6b-gguf"
 ONNX_REPO="bytebanyan/anamika-0.6b-onnx"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# Job A builds ggml-cuda from prebuilt binaries and needs nvcc-free runtime libs.
+# Job B must be CUDA 12: onnxruntime-node only publishes a cuda12 provider build
+# (package/script/install-metadata.js), so on a CUDA 13 image the EP registers and then
+# falls back to CPU — measured 27.6 tok/s, which is exactly CPU speed.
 CUDA_IMAGE="nvidia/cuda:13.0.1-cudnn-devel-ubuntu22.04"
+ONNX_IMAGE="nvidia/cuda:12.8.1-cudnn-devel-ubuntu22.04"
 
 # ---------------------------------------------------------------- job A: torch + gguf
 build_a_inner() {
@@ -35,18 +40,21 @@ apt-get update -qq
 apt-get install -y -qq git cmake build-essential curl python3 python3-pip >/dev/null
 nvidia-smi --query-gpu=name,memory.total --format=csv || true
 
+export LLAMA_SERVER=/opt/llama-bin/llama-server
 pip install -q uv
 uv pip install --system -q torch transformers peft accelerate huggingface_hub
 uv pip install --system -q sentencepiece safetensors numpy
 
-echo '===== llama.cpp with CUDA ====='
+echo '===== llama.cpp: prebuilt CUDA binary ====='
+# Upstream ships a CUDA 13.5 x64 tarball per release; building ggml-cuda from source
+# costs ~20 minutes of nvcc for no benefit. The binary needs glibc <= 2.34 (checked)
+# and libcudart/libcublas 13, which the devel image provides.
 cd /opt
-git clone --depth 1 https://github.com/ggml-org/llama.cpp.git llama
-cd /opt/llama
-cmake -B build -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build build --target llama-server -j \$(nproc) 2>&1 | tail -3
-cp build/bin/llama-server /opt/llama/llama-server
-ls -la /opt/llama/llama-server
+curl -sL -o llama.tar.gz \
+  https://github.com/ggml-org/llama.cpp/releases/download/b13146/llama-b13146-bin-ubuntu-cuda-13.5-x64.tar.gz
+tar xzf llama.tar.gz
+mv llama-b13146 llama-bin
+ls -la llama-bin/llama-server llama-bin/libggml-cuda.so
 
 echo '===== fetch GGUF ====='
 python - <<'PY'
@@ -107,12 +115,21 @@ export DEVICE=cuda
 export MAX_NEW_TOKENS=200
 export REQUIRE_CUDA=1
 
+# The 300-row prose set runs first and doubles as the speed probe. If the CUDA EP is
+# really executing, fp16 on an A10G lands well above 100 tok/s; CPU fallback lands near
+# 27. A slow probe caps the clinical run at 800 rows instead of burning the timeout.
 for DT in fp16 q4f16; do
-  for SET in heldout heldout_nonmedical; do
-    export DATA=/data/eval/\$SET.jsonl
-    echo "===== onnx-\$DT on \$SET ====="
-    node /work/predict_onnx.mjs $ONNX_REPO \$DT /work/pred_onnx_\${DT}_\${SET}.jsonl 0 8
-  done
+  export DATA=/data/eval/heldout_nonmedical.jsonl
+  echo "===== onnx-\$DT on heldout_nonmedical (probe) ====="
+  node /work/predict_onnx.mjs $ONNX_REPO \$DT /work/pred_onnx_\${DT}_heldout_nonmedical.jsonl 0 8 \
+    2>&1 | tee /tmp/probe_\$DT.log
+  RATE=\$(grep -oE '[0-9]+\.[0-9]+ tok/s' /tmp/probe_\$DT.log | tail -1 | grep -oE '^[0-9.]+')
+  echo "PROBE \$DT: \${RATE:-unknown} tok/s"
+  LIMIT=0
+  awk -v r="\${RATE:-0}" 'BEGIN{exit !(r<60)}' && LIMIT=800 && echo "PROBE SLOW: capping heldout at 800 rows"
+  export DATA=/data/eval/heldout.jsonl
+  echo "===== onnx-\$DT on heldout (limit=\$LIMIT) ====="
+  node /work/predict_onnx.mjs $ONNX_REPO \$DT /work/pred_onnx_\${DT}_heldout.jsonl \$LIMIT 8
 done
 
 pip3 install -q huggingface_hub
@@ -143,14 +160,14 @@ if [ "${1:-}" != "--run" ]; then
   exit 0
 fi
 
-hf jobs run --detach --flavor h200 --name anamika-bench-a --timeout 4h \
+hf jobs run --detach --flavor h200 --name anamika-bench-a --timeout 6h \
   --secrets HF_TOKEN \
   -v "hf://datasets/$DATA_REPO:/data:ro" \
   -v "$HERE/..:/src:ro" \
   "$CUDA_IMAGE" -- bash -lc "$A"
 
-hf jobs run --detach --flavor a10g-small --name anamika-bench-b --timeout 4h \
+hf jobs run --detach --flavor a10g-small --name anamika-bench-b --timeout 6h \
   --secrets HF_TOKEN \
   -v "hf://datasets/$DATA_REPO:/data:ro" \
   -v "$HERE/..:/src:ro" \
-  "$CUDA_IMAGE" -- bash -lc "$B"
+  "$ONNX_IMAGE" -- bash -lc "$B"

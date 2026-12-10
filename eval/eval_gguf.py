@@ -132,7 +132,8 @@ def main() -> None:
     # why the first GGUF eval took 30 tok/s on an A10G that was sitting idle.
     ngl = os.environ.get("GGUF_NGL", "99")
     server = subprocess.Popen(
-        ["/opt/llama/llama-server", "-m", str(gguf), "--host", "127.0.0.1",
+        [os.environ.get("LLAMA_SERVER", "/opt/llama/llama-server"), "-m", str(gguf),
+         "--host", "127.0.0.1",
          "--port", str(port), "-np", str(conc), "-c", str(4096 * conc),
          "--no-webui", "-ngl", ngl, "-t", str(os.cpu_count() or 4)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
