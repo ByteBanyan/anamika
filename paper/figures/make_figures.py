@@ -201,9 +201,152 @@ def fig_data_mix():
     save(fig, "fig5_data_mix")
 
 
+def fig_post_results():
+    models = ["Qwen3-0.6B\nprompted", "Clinical-only\nadapter", "Anamika-0.6B"]
+    leak = {"Clinical": (75.51, 0.24, 0.11), "Prose": (81.00, 86.08, 1.12)}
+    clean = {"Clinical": (17.46, 99.47, 99.68), "Prose": (1.89, 1.78, 96.67)}
+
+    fig, (ax_leak, ax_clean) = plt.subplots(2, 1, figsize=(6.4, 4.8))
+    x = np.arange(len(models))
+    w = 0.36
+    for shift, name, color in ((-w / 2, "Clinical", MIX), (w / 2, "Prose", CLIN)):
+        rects = ax_leak.bar(x + shift, leak[name], width=w, label=name, color=color)
+        for rect in rects:
+            ax_leak.annotate(
+                f"{rect.get_height():.2f}",
+                xy=(rect.get_x() + rect.get_width() / 2, rect.get_height()),
+                xytext=(0, 3), textcoords="offset points",
+                ha="center", va="bottom", fontsize=6.5, color=INK,
+            )
+        rects = ax_clean.bar(x + shift, clean[name], width=w, label=name, color=color)
+        for rect in rects:
+            ax_clean.annotate(
+                f"{rect.get_height():.2f}",
+                xy=(rect.get_x() + rect.get_width() / 2, rect.get_height()),
+                xytext=(0, 3), textcoords="offset points",
+                ha="center", va="bottom", fontsize=6.5, color=INK,
+            )
+    ax_leak.set_title("Leak rate (% of planted spans; lower is better)", fontsize=9, pad=6)
+    ax_clean.set_title("Rows fully clean (% of rows; higher is better)", fontsize=9, pad=6)
+    ax_clean.set_xticks(x, models)
+    ax_leak.set_xticks(x, [""] * len(models))
+    ax_leak.set_ylim(0, 108)
+    ax_clean.set_ylim(0, 118)
+    ax_leak.legend(frameon=False, ncol=2, fontsize=7.5, loc="upper right")
+    for ax in (ax_leak, ax_clean):
+        ax.grid(axis="y", color="#e6e6e6", linewidth=0.6)
+        ax.set_axisbelow(True)
+    save(fig, "fig6_results")
+
+
+def fig_post_taggers():
+    systems = {
+        "Presidio": {"Clinical": (93.83, 31.87), "Prose": (96.07, 34.04)},
+        "GLiNER-small": {"Clinical": (90.51, 20.37), "Prose": (94.80, 23.85)},
+        "Anamika-0.6B": {"Clinical": (85.70, 0.11), "Prose": (91.20, 1.12)},
+    }
+    markers = {"Presidio": "s", "GLiNER-small": "D", "Anamika-0.6B": "o"}
+    split_color = {"Clinical": MIX, "Prose": CLIN}
+
+    fig, ax = plt.subplots(figsize=(6.4, 4.2))
+    for name, info in systems.items():
+        for split in ("Clinical", "Prose"):
+            ret, leak = info[split]
+            ax.scatter(ret, leak, s=80, color=split_color[split], marker=markers[name],
+                       edgecolor="white", linewidth=0.9, zorder=3)
+            ax.annotate(f"{leak:.2f}", (ret, leak), xytext=(0, 9),
+                        textcoords="offset points", ha="center", va="bottom",
+                        fontsize=6.5, color=INK)
+
+    ax.set_xlim(82, 101)
+    ax.set_ylim(0, 40)
+    ax.set_xticks([85, 90, 95, 100])
+    ax.set_yticks([0, 10, 20, 30, 40])
+    ax.set_xlabel("Retention (% of original passage kept)")
+    ax.set_ylabel("Leak rate (% of planted spans surviving)")
+    ax.set_title("Span taggers vs. rewriting: retention--leak trade-off", fontsize=9, pad=6)
+    ax.grid(True, color="#e6e6e6", linewidth=0.6)
+    ax.set_axisbelow(True)
+
+    handles = [
+        plt.Line2D([], [], marker="o", linestyle="", color="none",
+                   markerfacecolor=split_color["Clinical"], markeredgecolor="white",
+                   markersize=8, label="Clinical"),
+        plt.Line2D([], [], marker="o", linestyle="", color="none",
+                   markerfacecolor=split_color["Prose"], markeredgecolor="white",
+                   markersize=8, label="Prose"),
+        plt.Line2D([], [], marker="s", linestyle="", color="none",
+                   markerfacecolor="#9aa0a6", markeredgecolor="white",
+                   markersize=8, label="Presidio"),
+        plt.Line2D([], [], marker="D", linestyle="", color="none",
+                   markerfacecolor="#9aa0a6", markeredgecolor="white",
+                   markersize=8, label="GLiNER-small"),
+        plt.Line2D([], [], marker="o", linestyle="", color="none",
+                   markerfacecolor="#9aa0a6", markeredgecolor="white",
+                   markersize=8, label="Anamika-0.6B"),
+    ]
+    ax.legend(handles=handles, frameon=False, loc="upper left", ncol=1, fontsize=7.5)
+    save(fig, "fig7_taggers")
+
+
+def fig_post_quant():
+    splits = ("Clinical", "Prose")
+    panels = [
+        {"title": "Leak rate (%); lower is better",
+         "values": {"Clinical": (0.10, 0.17), "Prose": (1.46, 1.57)},
+         "fmt": "{:.2f}", "pad": 0.55},
+        {"title": "Rows fully clean (%)",
+         "values": {"Clinical": (99.7, 99.6), "Prose": (95.7, 95.7)},
+         "fmt": "{:.1f}", "pad": 1.4},
+        {"title": "Token F1 vs gold rewrite",
+         "values": {"Clinical": (0.9223, 0.9222), "Prose": (0.9506, 0.9489)},
+         "fmt": "{:.4f}", "pad": 0.006},
+        {"title": "Text retention (%)",
+         "values": {"Clinical": (85.54, 85.54), "Prose": (91.31, 91.04)},
+         "fmt": "{:.2f}", "pad": 1.4},
+    ]
+
+    fig, axes = plt.subplots(2, 2, figsize=(6.4, 4.8))
+    axes = axes.ravel()
+    x = np.arange(len(splits))
+    off = 0.10
+
+    for ax, panel in zip(axes, panels):
+        for i, split in enumerate(splits):
+            y8, y4 = panel["values"][split]
+            ax.plot([i - off, i + off], [y8, y4], color="#bcd3c0", lw=1.4,
+                    zorder=1, solid_capstyle="round")
+            ax.scatter(i - off, y8, s=50, color=MIX, edgecolor="white",
+                       linewidth=0.8, zorder=3, label="Q8_0, 639 MB" if i == 0 else None)
+            ax.scatter(i + off, y4, s=50, color=TAG2, edgecolor="white",
+                       linewidth=0.8, zorder=3, label="Q4_K_M, 397 MB" if i == 0 else None)
+            ax.annotate(panel["fmt"].format(y8), (i - off, y8), xytext=(0, 6),
+                        textcoords="offset points", ha="center", va="bottom",
+                        fontsize=6.5, color="#555555")
+            ax.annotate(panel["fmt"].format(y4), (i + off, y4), xytext=(0, -7),
+                        textcoords="offset points", ha="center", va="top",
+                        fontsize=6.5, color=INK)
+
+        vals = [v for pair in panel["values"].values() for v in pair]
+        lo, hi = min(vals), max(vals)
+        ax.set_ylim(lo - panel["pad"], hi + panel["pad"])
+        ax.set_xlim(-0.55, len(splits) - 0.45)
+        ax.set_title(panel["title"], fontsize=8.5, pad=5)
+        ax.set_xticks(x, splits, fontsize=8)
+        ax.tick_params(axis="both", length=0)
+        ax.grid(axis="y", color="#e6e6e6", linewidth=0.6)
+        ax.set_axisbelow(True)
+
+    axes[0].legend(frameon=False, loc="upper center", ncol=2, fontsize=7)
+    save(fig, "fig8_quant")
+
+
 if __name__ == "__main__":
     fig_leak_retention()
     fig_quantisation()
     fig_per_label()
     fig_label_tag()
     fig_data_mix()
+    fig_post_results()
+    fig_post_taggers()
+    fig_post_quant()

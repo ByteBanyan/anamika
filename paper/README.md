@@ -1,6 +1,6 @@
 # Paper
 
-`main.tex` builds the paper. `figures/make_figures.py` draws the five figures from the numbers in
+`main.tex` builds the paper. `figures/make_figures.py` draws the eight figures from the numbers in
 `../RESULTS.md` and the prediction files in `data/`.
 
 ```bash
