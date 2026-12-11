@@ -270,29 +270,29 @@
 
     const EXAMPLES = [
       {
+        name: "Shift handover",
+        hint: "Workplace note; postcode, SSN, phone inline",
+        text: "The evening crew left the loading bay, postcode 00123, in a state again. Pallets stacked wrong, the scanner left on the floor, and nobody signed off the last van. I ended up staying back, ssn 000-00-0000, to sort it and missed my bus. Can we agree that whoever closes does a quick check before clocking out? Even just a photo, phone number (02) 8014 9765, of the bay would help. I am not trying to point fingers, but this keeps happening and it is eating into my evenings.",
+      },
+      {
+        name: "Customer complaint",
+        hint: "Account, phone, email inline",
+        text: "I rang on Tuesday about the delivery that never arrived, account number 4471902, and was told someone would call back. Nobody did. The driver had my number, phone 613-555-0177, and still left the crate at the wrong door. I have been a customer since 2019, email priya.r@northwind.example, and this is the second time this quarter. Please confirm what was logged against the order before I take it further.",
+      },
+      {
         name: "Clinical note",
-        hint: "Patient, DOB, record number, prescriber",
-        text: "Patient: Margaret Okonkwo, DOB 14 March 1961, MRN 4471902. Seen in clinic on 2 December by Dr. Halvorsen. Reports intermittent chest tightness since the 18th. Started on metoprolol 25 mg twice daily. Follow-up booked for 9 January at the Riverside Clinic, 44 Bank Street. Contact 613-555-0192.",
+        hint: "DOB, record number, county, trailing",
+        text: "The boy was referred at eleven months for recurrent chest infections and poor weight gain. Echocardiography showed a small ventricular septal defect with left-to-right shunt, and the child was managed conservatively. His date of birth was 04/11/2023, his medical record number was MRN 4482190, and his county of residence was Ada County.",
       },
       {
-        name: "Email thread",
-        hint: "Sender, recipient, phone, escalation",
-        text: "From: Priya Raghunathan <priya.raghunathan@northwind-logistics.com>. To: Daniel Whitmore. Subject: Q3 shortfall. Daniel, the numbers you sent on 4 November don't reconcile with what Treasury has. Call me on 613-555-0177 before Friday, or I'll escalate to Sandra Kessler in Frankfurt.",
+        name: "Facilities report",
+        hint: "Device ID, plate, first name inline",
+        text: "The east riser has been dripping since the weekend, device identifier 00:1A:2B:3C:4D:5E, and the tray underneath is filling faster than anyone checks it. I put a bucket down on Friday, license plate of the contractor van was AB12 CDE, and by Monday it had overflowed onto the floor. The building manager, first name Aalia, has not replied to either request. Can we get someone out before it reaches the electrics?",
       },
       {
-        name: "Support ticket",
-        hint: "Reporter, account number, address",
-        text: "Ticket #88213 opened by Tomasz Wiśniewski (tomasz.w@example.org) on behalf of account 5512-9930. He says the export fails every time he selects more than 400 rows, and that his manager, Aisha Bello, has been waiting since Tuesday. Billing address on file: 17 Rue des Lilas, Lyon.",
-      },
-      {
-        name: "HR incident",
-        hint: "Employee, contractor, emergency contact",
-        text: "On 21 November at approximately 16:40, an altercation occurred in the loading bay between employee 3391 (Marcus Adeyemi) and a contractor. Security officer J. Lindqvist responded. Mr Adeyemi's emergency contact is his sister, Ngozi, reachable at 613-555-0143. Witness statements were taken by HR business partner Elena Duarte.",
-      },
-      {
-        name: "Travel booking",
-        hint: "Traveller, passport, reference, hotel",
-        text: "Booking reference QK7T2M for Dr. Anneke van der Berg, passport K4821993, travelling Ottawa to Amsterdam on 12 January, returning 26 January. Seat 14C both legs. Special meal requested: vegetarian. Hotel: Hotel Vondel, Keizersgracht 102, Amsterdam. Mobile 613-555-0168.",
+        name: "Onboarding record",
+        hint: "DOB, username, card inline",
+        text: "New starter completed induction on site. Photo ID verified, date of birth 14 March 1991, and the right-to-work check is on file. Locker assigned in the north corridor, username aokonkwo, and the access card, card 4111 1111 1111 1111, was issued at the desk. Emergency contact details are held by HR. First shift is Thursday with the closing crew.",
       },
     ];
 
@@ -452,7 +452,7 @@
           skip_prompt: true, skip_special_tokens: true,
           callback_function: (chunk) => { chars += chunk.length; output.textContent += chunk; },
         });
-        const out = await generator(prompt, { max_new_tokens: 200, do_sample: false, streamer });
+        const out = await generator(prompt, { max_new_tokens: 320, do_sample: false, streamer });
         const secs = (performance.now() - started) / 1000;
         const ids = out && out[0] && out[0].generated_token_ids;
         const toks = ids ? ids.length : null;
