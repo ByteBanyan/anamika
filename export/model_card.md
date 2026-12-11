@@ -203,8 +203,8 @@ generated with free-tier model access from OpenCode and OpenRouter.
 ```bibtex
 @misc{anamika06b,
   title        = {anamika-0.6b: personal information removal by small-model rewrite},
-  author       = {Viswa Kumar},
-  organization = {ByteBanyan},
+  author       = {Kumarskandpriya, Viswanath},
+  organization = {ByteBanyan Labs},
   year         = {2026},
   url          = {https://huggingface.co/bytebanyan/anamika-0.6b}
 }

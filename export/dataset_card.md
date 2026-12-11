@@ -136,7 +136,7 @@ email.
 
 MultiCaRe at `20bb86190831686862fd9433bb417c5f1a2506d6`, Nemotron-PII at `b70ffaf5ff39e079776134c5bf4381f00a9fd1ed`. Built 2026-12-08.
 
-Generation code: `datasets/` in the [Halo fork](https://github.com/kspviswa/halo/tree/work).
+Generation code: `competition/privacy-rewrite/datasets/` in the [Halo fork](https://github.com/kspviswa/halo/tree/work).
 
 ## Limits
 
@@ -157,7 +157,19 @@ Some rows lose a whole sentence when the identifier is removed, as the example a
 
 ## Credits
 
-The corpus was built and the model trained with credits provided as part of the Halo Competition. Identifier values were generated through free-tier model access from OpenCode and OpenRouter; the source datasets were pulled from the Hugging Face Hub.
+The corpus was built and the model trained with credits provided as part of the White Circle Halo Competition. Identifier values were generated through free-tier model access from OpenCode and OpenRouter; the source datasets were pulled from the Hugging Face Hub.
+
+## Citation
+
+```bibtex
+@misc{anamikacorpus,
+  title        = {anamika-corpus: paired passages with synthetic identifiers},
+  author       = {Kumarskandpriya, Viswanath},
+  organization = {ByteBanyan Labs},
+  year         = {2026},
+  url          = {https://huggingface.co/datasets/bytebanyan/anamika-corpus}
+}
+```
 
 ## Licence
 
