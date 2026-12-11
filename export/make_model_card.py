@@ -157,15 +157,25 @@ makes the leak score exact rather than a judgement call.
 - **0.6B.** It will occasionally drop a sentence it should have kept, or keep a detail it
   should have dropped. At the reported fidelity, roughly one passage in ten loses more of
   the prose than it should.
+- **The label tag is load-bearing.** Every identifier in the training data arrives with its
+  category in front of it, as `postcode 00123` or `ssn 000-00-0000`, inline or in a trailing
+  sentence of the form *"His Social Security number was 001-10-0886"*. That tag is what the
+  model keys on. Strip it and the model copies the passage through unchanged. This is a
+  rewrite trained on tagged insertions, not a general de-identifier.
+
+**Next:** Train on untagged and inline identifiers, and on real record text rather than
+synthetic insertions, so the model keys on the identifier rather than the category word in
+front of it. A sub-100M small language model is the iteration after that.
 
 ## Citation
 
 ```bibtex
 @misc{{anamika2026,
-  title  = {{Anamika: rewriting prose so no one survives in it}},
-  author = {{Kumar, Viswa}},
-  year   = {{2026}},
-  note   = {{https://huggingface.co/bytebanyan/anamika-0.6b-onnx}}
+  title        = {{Anamika: rewriting prose so no one survives in it}},
+  author       = {{Kumarskandpriya, Viswanath}},
+  organization = {{ByteBanyan Labs}},
+  year         = {{2026}},
+  note         = {{https://huggingface.co/bytebanyan/anamika-0.6b-onnx}}
 }}
 ```
 """
