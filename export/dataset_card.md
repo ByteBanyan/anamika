@@ -155,6 +155,12 @@ Passages were chosen for being clean before insertion. Real records carry identi
 
 Some rows lose a whole sentence when the identifier is removed, as the example above does. That teaches deletion, which is not always the right rewrite.
 
+**The label tag is load-bearing:** Every identifier in the training data arrives with its category
+in front of it, as `postcode 00123` or `ssn 000-00-0000`, inline or in a trailing sentence of the
+form *"His Social Security number was 001-10-0886"*. That tag is what the model keys on. Strip it
+and the model copies the passage through unchanged. This is a rewrite trained on tagged insertions,
+not a general de-identifier.
+
 ## Credits
 
 The corpus was built and the model trained with credits provided as part of the White Circle Halo Competition. Identifier values were generated through free-tier model access from OpenCode and OpenRouter; the source datasets were pulled from the Hugging Face Hub.

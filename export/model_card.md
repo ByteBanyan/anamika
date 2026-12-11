@@ -170,15 +170,15 @@ is to delete the carrier sentence. On real clinical text, where an identifier si
 sentence that also carries clinical content, the general-prose move should apply, but that case is
 not tested on real records.
 
-The label tag is load-bearing. In the training data an identifier always arrives with its category
-in front of it, as `postcode 00123`, `ssn 000-00-0000`, `email priya.r@northwind.example`, or a
-trailing sentence of the form `His Social Security number was 001-10-0886`. That tag is what the
-model keys on. Take it away and the model copies the passage through unchanged: a name in a `From:`
-header, a bare date, a surname standing on its own. Five hand-written passages of that kind leaked
-34 of 45 planted identifiers, 75.6%. The same five rewritten with tagged identifiers leaked 0 of
-15. The probe is hand-built and small, not the 300-row eval, but it points one way. This is a
-rewrite trained on tagged insertions, not a general de-identifier, and text with untagged
-identifiers should be expected to come back as it went in.
+**The label tag is load-bearing:** Every identifier in the training data arrives with its category
+in front of it, as `postcode 00123` or `ssn 000-00-0000`, inline or in a trailing sentence of the
+form *"His Social Security number was 001-10-0886"*. That tag is what the model keys on. Strip it
+and the model copies the passage through unchanged. This is a rewrite trained on tagged insertions,
+not a general de-identifier.
+
+**Next:** Train on untagged and inline identifiers, and on real record text rather than synthetic
+insertions, so the model keys on the identifier rather than the category word in front of it. A
+sub-100M small language model is the iteration after that.
 
 The training passages carry exactly three identifiers each, drawn from a flattened label mix so no
 category dominates. Real text has many more, unevenly spread.
