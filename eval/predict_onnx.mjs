@@ -132,8 +132,28 @@ for (let start = 0; start < work.length; start += Number(batchSize)) {
 
   done += chunk.length;
   const elapsed = (Date.now() - tStart) / 1000;
-  console.log(`${done}/${work.length}  ${(tokens / elapsed).toFixed(1)} tok/s  `
+  const rate = tokens / elapsed;
+  console.log(`${done}/${work.length}  ${rate.toFixed(1)} tok/s  `
     + `batch_avg_new=${(batchTok / chunk.length).toFixed(0)}`);
+  if (process.env.PROGRESS_JSON) {
+    const remaining = work.length - done;
+    const payload = {
+      phase: "predict",
+      dtype,
+      device: DEVICE,
+      done,
+      total: work.length,
+      tokens,
+      tokens_per_s: +rate.toFixed(1),
+      eta_sec: done ? Math.round(remaining * (elapsed / done)) : null,
+      elapsed_sec: Math.round(elapsed),
+      out: outPath,
+      updated: Date.now() / 1000,
+    };
+    const dest = process.env.PROGRESS_JSON;
+    fs.writeFileSync(dest + ".tmp", JSON.stringify(payload));
+    fs.renameSync(dest + ".tmp", dest);
+  }
 }
 
 fs.closeSync(out);
