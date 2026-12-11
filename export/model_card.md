@@ -35,7 +35,7 @@ It removes 55 categories of personal information: names, addresses, phone and fa
 government and tax identifiers, bank accounts, card numbers, credentials, cookies, IP and MAC
 addresses, and sensitive attributes such as religion, political view, ethnicity and sexuality.
 
-Viswa Kumar, ByteBanyan ([bytebanyan.com/labs](https://bytebanyan.com/labs/)). Built for the White Circle Halo
+Viswa Kumar, ByteBanyan Labs ([bytebanyan.com/labs](https://bytebanyan.com/labs/)). Built for the White Circle Halo
 Competition, `ft-hf` track. The base is [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
 with a LoRA adapter, `checkpoint-624`. `checkpoint-551` is the earlier clinical-only adapter, kept
 for comparison.

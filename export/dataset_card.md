@@ -21,7 +21,7 @@ Training and evaluation data for [anamika-0.6b](https://huggingface.co/bytebanya
 
 The prose is clinical case reports plus 1,000 rows of generated general prose. The identifiers are general: 55 categories covering contact details, credentials, financial records, government IDs and sensitive attributes. Only three of the 55 are medical.
 
-Viswa Kumar, ByteBanyan ([bytebanyan.com/labs](https://bytebanyan.com/labs/)).
+Viswa Kumar, ByteBanyan Labs ([bytebanyan.com/labs](https://bytebanyan.com/labs/)).
 
 ## What one pair is
 
