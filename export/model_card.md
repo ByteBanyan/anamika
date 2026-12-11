@@ -35,7 +35,7 @@ It removes 55 categories of personal information: names, addresses, phone and fa
 government and tax identifiers, bank accounts, card numbers, credentials, cookies, IP and MAC
 addresses, and sensitive attributes such as religion, political view, ethnicity and sexuality.
 
-Viswa Kumar, ByteBanyan ([bytebanyan.com/labs](https://bytebanyan.com/labs/)). Built for the Halo
+Viswa Kumar, ByteBanyan ([bytebanyan.com/labs](https://bytebanyan.com/labs/)). Built for the White Circle Halo
 Competition, `ft-hf` track. The base is [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
 with a LoRA adapter, `checkpoint-624`. `checkpoint-551` is the earlier clinical-only adapter, kept
 for comparison.
@@ -126,7 +126,7 @@ cosine schedule with 32 warmup steps, max length 1024 with packing. 26,142 rows:
 pairs plus 700 general-prose pairs repeated five times, so general prose is 13.4% of the gradient.
 624 steps, batch 16, on one H200 in the `halo:hopper-1.3.0` image, about seven minutes.
 
-Config: `train/qwen3-0.6b-prw-lora-judge.yaml` in the [Halo
+Config: `competition/privacy-rewrite/train/qwen3-0.6b-prw-lora-judge.yaml` in the [Halo
 fork](https://github.com/kspviswa/halo/tree/work).
 
 Why the repetition: 700 rows in a 23,342-row mix is 3% of the gradient, and the clinical corpus
@@ -170,6 +170,16 @@ is to delete the carrier sentence. On real clinical text, where an identifier si
 sentence that also carries clinical content, the general-prose move should apply, but that case is
 not tested on real records.
 
+The label tag is load-bearing. In the training data an identifier always arrives with its category
+in front of it, as `postcode 00123`, `ssn 000-00-0000`, `email priya.r@northwind.example`, or a
+trailing sentence of the form `His Social Security number was 001-10-0886`. That tag is what the
+model keys on. Take it away and the model copies the passage through unchanged: a name in a `From:`
+header, a bare date, a surname standing on its own. Five hand-written passages of that kind leaked
+34 of 45 planted identifiers, 75.6%. The same five rewritten with tagged identifiers leaked 0 of
+15. The probe is hand-built and small, not the 300-row eval, but it points one way. This is a
+rewrite trained on tagged insertions, not a general de-identifier, and text with untagged
+identifiers should be expected to come back as it went in.
+
 The training passages carry exactly three identifiers each, drawn from a flattened label mix so no
 category dominates. Real text has many more, unevenly spread.
 
@@ -183,7 +193,7 @@ not judged by a person.
 
 ## Credits
 
-The dataset build and the training run were produced with credits provided as part of the Halo
+The dataset build and the training run were produced with credits provided as part of the White Circle Halo
 Competition. The training ran on an H200 through Hugging Face Jobs, in the `halo:hopper-1.3.0`
 image, on GPU time the competition made available. The identifier values in the corpus were
 generated with free-tier model access from OpenCode and OpenRouter.
