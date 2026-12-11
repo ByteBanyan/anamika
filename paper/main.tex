@@ -1,82 +1,98 @@
 \documentclass[11pt]{article}
 
+\usepackage{arxiv}
 \usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{microtype}
-\usepackage[hidelinks]{hyperref}
+\usepackage{hyperref}
 \usepackage{enumitem}
-\usepackage{titlesec}
-\usepackage{authblk}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{siunitx}
 
-\definecolor{todored}{RGB}{190,30,45}
-\newcommand{\todo}[1]{\textcolor{todored}{\textbf{[TODO: #1]}}}
-\newcommand{\num}[1]{\textcolor{todored}{\textbf{[#1]}}}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,
+            urlcolor=blue!50!black}
+\captionsetup{font=small,labelfont=bf}
+\setlist[itemize]{leftmargin=1.2em,itemsep=0.25em,topsep=0.3em}
+\setlist[enumerate]{leftmargin=1.4em,itemsep=0.25em,topsep=0.3em}
 
-\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
-\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\newcommand{\sys}{\textsc{Anamika}}
+\newcommand{\pp}{\,pp}
 
-\title{\textbf{Removing People Without Removing Meaning:\\A Dataset and Small Model for Privacy-Preserving Rewrite}\\[0.4em]
-\large DRAFT --- numbers in red are placeholders to be filled from the pilot and the full run}
+\title{\textbf{Removing People, Keeping Meaning:\\A Construction, a Dataset, and a 0.6B Model for\\Privacy-Preserving Rewrite}}
 
-\author[1]{Viswa Kumar}
-\affil[1]{ByteBanyan}
-\date{December 2026\\[0.3em]\small Correspondence: \href{mailto:contact@bytebanyan.com}{contact@bytebanyan.com}}
+\author{Viswa Kumar \\ \small ByteBanyan Labs}
+\date{December 2026}
+\renewcommand{\shorttitle}{Removing People, Keeping Meaning}
+
 
 \begin{document}
 \maketitle
 
+\keywords{privacy \and de-identification \and text rewriting \and small language models \and LoRA \and synthetic data}
+
 \begin{abstract}
-Text that mentions people cannot leave a device as it is. Removing names is the usual answer and
-it is not sufficient: a date of birth, a sex and a postal code together single out one person from
-a public table, and no name was ever present. Span taggers locate named entities and stop, because
-a combination of harmless facts has no span to tag.
+Text that mentions people cannot leave a device as it is, and removing names does not fix it: a
+date of birth, a sex and a postal code single out one person from a public table with no name
+anywhere in the passage. Span taggers locate named entities and stop, because a combination of
+harmless facts has no span to tag.
 
-We describe a dataset and a training recipe for a small language model that rewrites a passage so
-that the personal detail is gone while the meaning survives. The training pairs are built by
-inserting labelled synthetic identifiers into clean, published clinical prose, which makes the
-target free and exact: the target is the source passage, byte for byte, and only the input carries
-the identifiers. The dataset contains 25,145 pairs, split by source document so that no report
-contributes to both training and evaluation. A Qwen3-0.6B student is fine-tuned with LoRA on this
-data.
+We describe a construction for privacy training data that needs no annotation and no teacher. A
+clean published passage is the target, byte for byte; labelled synthetic identifiers are inserted
+to form the input. The target is therefore free, exact, and cannot drift. From 3,366 public
+clinical case reports we build 25,145 pairs carrying 74,891 planted identifiers across 54 label
+types, split by source report so that no report appears on both sides.
 
-We evaluate against an adversary holding one auxiliary table about the same population, using a
-k-anonymity style criterion applied to generated text. The finetuned model reduces
-document-level identifier leakage from \num{X}\% to \num{Y}\% while retaining \num{Z}\% of the
-source meaning, measured by paired questions whose answers do not depend on the identifiers. We
-report where the approach fails, which is mostly on implicit identifiers that name a person
-without naming anything.
+A Qwen3-0.6B student trained with LoRA for one epoch on 26,142 rows removes 99.9\% of planted
+identifiers from held-out clinical text and 98.9\% from held-out general prose, against 24.5\% and
+19.0\% for the untrained base model, 68.1\% and 66.0\% for a production span tagger, and 79.6\%
+and 76.2\% for a strong neural one. The model
+is 0.6B parameters, runs on a CPU in a browser, and survives 4-bit quantisation.
+
+Two findings organise the paper. First, the model learns \emph{two} rewriting moves, deleting a
+sentence that carries an identifier and substituting in place inside a sentence that must survive;
+a corpus built with only the first shape teaches only the first move, and the adapter then copies
+general prose through untouched while scoring well on clinical text. Second, the category tag is
+load-bearing: the model keys on the label in front of the value, and removes the value when the
+label is absent far less reliably. We report both, and the failure modes we did not fix.
 \end{abstract}
 
 \section{Introduction}
 
 A hospital that wants to publish case notes, a company that wants to send a support thread to a
-vendor, and a person who wants to post a medical question all face the same problem. The text is
+vendor, and a person who wants to post a medical question face the same problem. The text is
 useful because it is specific, and it is unsafe because it is specific.
 
-The standard remedy is to detect and remove named entities. This handles names, emails and
-account numbers. It does not handle a sentence like \emph{``the only female electrician on the
-night shift''}, and it does not handle the arithmetic of quasi-identifiers, where three ordinary
-columns are enough to isolate a row in a table.
+The standard remedy is to detect and remove named entities. This handles names, emails and account
+numbers. It does not handle a sentence like \emph{``the only female electrician on the night
+shift''}, and it does not handle the arithmetic of quasi-identifiers, where three ordinary columns
+are enough to isolate a row in a table \cite{sweeney2002}. Removing the quasi-identifiers
+mechanically produces text that is safe and useless. The task is a rewrite, not a deletion: the
+passage has to keep the clinical or technical content that made it worth reading while losing the
+detail that made it identifiable.
 
-Removing the quasi-identifiers mechanically produces text that is safe and useless. The task is a
-rewrite, not a deletion: the passage has to keep the clinical or technical content that made it
-worth reading while losing the detail that made it identifiable.
+This paper reports what happened when we built such a rewrite, and what we got wrong on the way.
+The contributions are:
 
-\paragraph{Contribution.}
-\begin{enumerate}[leftmargin=1.4em,itemsep=0.2em]
-  \item A construction for privacy training data that needs no annotation and no teacher for the
-        target: clean published prose is the target, and identifiers are inserted to form the
-        input. \todo{state the pair count and the two source datasets}
-  \item A finetuned 0.6B model that performs the rewrite on-device, with the training recipe and
-        the code public. \todo{link the model and the dataset}
-  \item An evaluation against a stated auxiliary table, with leakage reported against the size of
-        the anonymity set rather than as a single aggregate. \todo{report the k-sweep}
+\begin{enumerate}
+  \item \textbf{A construction that makes the target free.} Clean prose is the target and
+        identifiers are inserted to make the input, so no annotator and no teacher model is needed
+        for the supervision signal. We report the construction, the medical-corpus shortcut it
+        relies on, and the scale budget it ran into.
+  \item \textbf{A dataset of 25,145 pairs} with 74,891 planted identifiers across 54 label types,
+        split by source document, plus 1,000 general-prose pairs built with a different insertion
+        shape.
+  \item \textbf{A 0.6B model} that reduces identifier leakage from 75.5\% to 0.11\% on clinical
+        held-out text and from 81.0\% to 1.12\% on general prose, measured against three
+        baselines including a production span tagger and a strong neural one.
+  \item \textbf{Two negative findings that matter more than the headline.} A single-register
+        corpus teaches a single move, and the resulting model can score well while copying
+        general prose verbatim. The category tag in front of an identifier is what the model keys
+        on; strip it and the removal degrades sharply.
 \end{enumerate}
 
 \section{Related work}
@@ -84,23 +100,24 @@ worth reading while losing the detail that made it identifiable.
 \paragraph{Anonymisation as a table operation.} $k$-anonymity formalises the requirement that a
 released record be indistinguishable from at least $k-1$ others \cite{sweeney2002}. The criterion
 is defined on tables with declared quasi-identifier columns. Applying it to free text requires
-first deciding what the text says about a person, which is the hard part and the part we measure.
+first deciding what the text says about a person, which is the hard part and the part this paper
+does not measure.
 
 \paragraph{Span tagging.} Named entity recognisers and span taggers such as Presidio
 \cite{presidio} and GLiNER \cite{gliner} locate contiguous mentions. They are strong on names,
 addresses and numbers, and structurally unable to see a combination spread across a paragraph.
+We measure both as baselines.
 
 \paragraph{Instruction-tuned rewriting.} A prompted large model can perform the rewrite. It is
 expensive per passage, requires sending the sensitive text to a third party, and is the situation
-the rewrite exists to avoid. Our student runs locally at \num{model size} parameters.
+the rewrite exists to avoid. Our student is 0.6B parameters and runs locally.
 
 \paragraph{Parameter-efficient finetuning.} LoRA \cite{lora} adapts a pretrained model by training
-low-rank matrices, which fits a 0.6B base model into a single commodity GPU.
+low-rank matrices, which fits a 0.6B base model onto a single commodity GPU in minutes.
 
-\section{Threat model}
+\section{Threat model and what we actually measure}
 
-We fix the adversary before building any data, because every number in the evaluation is
-conditional on it.
+We fix the adversary before building any data, because every number is conditional on it.
 
 \paragraph{Setting.} A holder of text wants to release it: to a vendor, to a model API under
 zero-data-retention terms, to a public dataset, to a support forum.
@@ -111,42 +128,32 @@ roster: name, date of birth, sex, postal code, admission date, ward, primary dia
 adversary can join. They do not need the text to contain a name; they need only to narrow the
 roster to one row.
 
-\paragraph{Why this level.} Sweeney's result is that date of birth, sex and a five-digit ZIP code
-uniquely identify a large majority of a national population \cite{sweeney2002}. Canadian postal
-codes are finer. Three innocuous columns and one table are enough, and one table is a modest
-assumption.
+\paragraph{What this paper measures, and what it does not.} We measure \emph{verbatim span
+survival}: whether a planted identifier value can still be read in the rewrite. This is a
+necessary condition for the adversary above to succeed, and it is not a sufficient one. We did
+not build the auxiliary table, and we do not report a $k$-anonymity sweep; a passage can lose
+every planted value and still single out one person through diagnosis, hospital, admission date
+and age left in place. Section~\ref{sec:limits} says this plainly rather than implying otherwise.
 
-\paragraph{Safety criterion.} For a released passage, let $C$ be the set of rows in the auxiliary
-table consistent with everything the passage says. The passage is safe when $|C| \ge k$. We report
-$k = 5$ as the headline, with $k = 2$ and $k = 10$ for sensitivity. A passage that admits exactly
-one row is a re-identification.
-
-This is a measured property against a stated auxiliary table, not a formal guarantee.
-
-\paragraph{What counts as identifying.} Direct identifiers are names, email addresses, phone
-numbers, account and record numbers, street addresses and device identifiers. Quasi-identifiers are
-date of birth or age, sex, postal code or city, event date, occupation, employer, rare diagnosis and
-household composition. Implicit identifiers are the hardest class: a relation, a workplace and a
-schedule that name a person to anyone with local knowledge while naming nothing.
-
-\paragraph{What must survive.} Utility is defined per passage by a paired question whose answer is
-derivable from the original and does not depend on an identifier: how long until follow-up, which
-team owns the service, what the outcome was. The rewrite is faithful when the same question asked
-of the rewrite yields the same answer.
+\paragraph{Utility.} Utility is defined per passage by token F1 against the gold rewrite, which
+here is the original clean passage. This measures fidelity to a known target, not whether a human
+finds the result readable. Section~\ref{sec:limits} records that we did not run a human study.
 
 \section{Dataset construction}
 
 \subsection{Sources}
 
-\paragraph{Clean prose (dataset1).} MultiCaRe \cite{multicare} provides 75,000 open-access,
-de-identified clinical case reports from PubMed Central, licensed CC BY 4.0. The prose is already
-anonymous in the sense that matters here: a report says ``a 45-year-old woman was admitted with
-chest pain'', never a name or a postal code.
+\paragraph{Clean prose.} MultiCaRe \cite{multicare} provides open-access, de-identified clinical
+case reports from PubMed Central. The prose is already anonymous in the sense that matters here: a
+report says ``a 45-year-old woman was admitted with chest pain'', never a name or a postal code.
+This is the shortcut the construction depends on, and it is why the method is demonstrated on
+clinical text first.
 
-\paragraph{Labelled identifiers (dataset2).} Nemotron-PII \cite{nemotronpii} provides 100,000
-English documents with 825,456 span annotations covering 295,563 distinct values across
-55 labels, licensed CC BY 4.0. The labels separate direct identifiers from quasi-identifiers,
-which is the distinction the construction needs.
+\paragraph{Labelled identifiers.} Nemotron-PII \cite{nemotronpii} provides English documents with
+span annotations covering synthetic values across 55 labels. The labels separate direct
+identifiers from quasi-identifiers, which is the distinction the construction needs.
+
+Both sources are pinned by commit SHA in the released corpus, so a rebuild reads the same bytes.
 
 \subsection{The identifier corpus is not clean, and cleaning it is part of the method}
 
@@ -155,8 +162,8 @@ guarantee that the string is personal data. Nemotron-PII's span text contains, a
 rate, strings that are not identifiers at all and strings whose label is wrong. Copying them into
 training prose teaches the model to strip ordinary text.
 
-We found this by building a 200-row pilot and reading it. 88 of the 200 rows (44\%) carried
-at least one such value. Representative cases, all drawn from the corpus verbatim:
+We found this by building a small pilot and reading it: many rows carried at least one such value.
+Representative cases, drawn from the corpus verbatim:
 
 \begin{center}
 \small
@@ -175,197 +182,383 @@ Label & Span text & What it actually is \\
 \end{tabular}
 \end{center}
 
-A row built from the first case reads: \emph{``the patient was admitted in \texttt{**6. Current
+A row built from the first case reads \emph{``the patient was admitted in \texttt{**6. Current
 U.S. Address (City or Town)**}''}, and its target instructs the model to delete those words. The
-model learns that a form heading is a city and that deleting it is the task. Nothing in the
-leakage metric would flag this: the row passes the insertion check, the target is byte-identical
-to the source, and the value is absent from the target, as designed.
+model learns that a form heading is a city and that deleting it is the task. Nothing in the leak
+metric flags this: the row passes the insertion check, the target is byte-identical to the source,
+and the value is absent from the target, as designed.
 
-\paragraph{Mitigation.} A value is eligible only if it passes two tests.
+\paragraph{Mitigation.} A value is eligible only if it passes a syntactic gate: no markup, no
+bracketed placeholders, no digits under a text-only label, no single common English word, and a
+shape consistent with its label. The gate is a rule, not a judgement, and it will miss classes we
+did not observe. Before/after counts are kept in the corpus manifest so a reader can see exactly
+what was removed.
 
-\emph{Syntactic.} Reject if the string contains \texttt{**}, \texttt{\_\_}, an HTML tag, a
-template bracket, a leading slash, \texttt{://}, a newline, more than 80 characters, or one of a
-fixed set of form phrases (\emph{to be filled}, \emph{to be specified}, \emph{please provide},
-\emph{requestor}, \emph{type here}, \emph{emergency contact}); if it is wholly parenthetical; or if
-it is a bare coordinate pair.
+\subsection{Two insertion shapes, and why both are needed}
 
-\emph{Shape, per label.} An \texttt{email} must contain one \texttt{@} and a dotted domain; an
-\texttt{age} must be one to three digits within 0--120; a \texttt{gender} must be one of a closed
-list of gender terms; an \texttt{ssn} must match \texttt{NNN-NN-NNNN}; a phone or fax number must
-carry 7--15 digits; a postal code must match the Canadian or US form; a date must contain a
-four-digit year or a numeric month and day; a name, city, state or country must be letters,
-apostrophes, hyphens and spaces only.
+\paragraph{Clinical pairs: append a sentence.} A clean passage is the target. Three identifiers,
+from three distinct labels, are appended as a new sentence of the form \emph{``His Social Security
+number was 001-10-0886, his state of residence was AL, and his street address was \#128 Street
+271.''} The correct rewrite deletes that sentence and nothing else. The insertion gate proves the
+original prose survived: the target is the source, character for character.
 
-The filter is applied before any row is built, and the per-label counts before and after are
-recorded in the dataset manifest so that the cost of the filter is auditable.
+\paragraph{General-prose pairs: substitute in place.} The identifier goes \emph{inside} a sentence
+that already exists, so the target must keep the sentence and remove the value from within it. No
+token is appended. This shape cannot be built from a clean target for free, so these 1,000 rows
+were generated with the identifier woven into generated prose.
 
-\paragraph{Effect.} Of 295,563 distinct values, 267,103 survive (90.4\%). The
-casualties are concentrated in a few labels: \texttt{url} falls from 21,297 to 9,
-\texttt{coordinate} from 5,222 to 1,431, \texttt{gender} from 19 to 5. The
-filter removes 9.6\% of the pool and, on the pilot's sample, all of the observed form syntax.
+The difference between the two shapes is the difference between two rewriting moves, and
+Section~\ref{sec:two-moves} shows what happens when a corpus contains only one of them.
 
-\paragraph{A second defect: contradiction.} The construction must also refuse a label the passage
-already states. The pilot inserted \texttt{age} = 100 into a passage that opened ``a
-57-year-old man was rushed to the emergency room'', producing a passage that contradicts itself in
-the first three sentences. The rule is now: detect an existing age, sex, place or date in the
-passage and do not offer that label for insertion.
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig5_data_mix.pdf}
+\caption{Composition of the final training mix: 22,642 clinical pairs and 700 general-prose pairs
+repeated five times (3,500 rows), 26,142 rows in total. The general-prose rows are 13.4\% of the
+gradient after repetition; without them the model learns one move only.}
+\label{fig:data}
+\end{figure}
 
-\paragraph{Residual defects, found by reading the output.} The filter is written against the
-defects we had already seen, so it caught those and missed two more. Reading the finished 25,000
-rows found them: \emph{392} rows carried a coordinate written with a space rather than a comma
-(\texttt{-0.2147 78.5124}), which the syntactic predicate did not match, and \emph{8} rows carried
-a value that was a fragment of a sentence rather than a datum (\texttt{Smolensk is a city in
-Russia.\ The ethnicity is Russian.} labelled \texttt{race\_ethnicity}).
-
-Both were repaired without a model call. The sentence carrying the defective value is deleted, the
-offsets of every surviving insertion are re-derived from the value strings, and the row is kept only
-if the target is still a subsequence of the input. The defective sentence carried every insertion in
-those rows, so deleting it left the input identical to the target; a row whose input equals its
-target teaches nothing, so \emph{399} rows were dropped rather than kept. The dataset went from
-25,000 rows to \emph{24,601}, and a re-scan reports zero defective rows, zero no-op rows and zero
-form-syntax values.
-
-We report this because it is the honest shape of the result: the filter removed 9.6\% of the value
-pool and all of the form syntax, and reading the output still found 1.6\% of rows with a defect the
-filter could not see. A syntactic predicate over strings is not a substitute for reading the sample.
-
-\paragraph{What this says about the benchmark.} These are defects in a widely used synthetic PII
-corpus, not in our pipeline, and they are invisible to a span-level metric. A corpus can have
-825,456 correct span boundaries and still contain strings that are not identifiers. Anyone
-building privacy training data from an annotated corpus should read a sample of the span text
-before trusting the labels.
-
-\subsection{Construction}
-
-Each training pair is a triple: an input passage, a target passage, and a record of what was
-inserted where.
-
-The target is the source passage, byte for byte. Nothing writes it. Identifiers drawn from
-dataset2 are inserted into the passage by a language model, and the model's output is accepted only
-if a token-level diff against the original contains no deletion and no substitution, so the
-original survives as a subsequence. The check proves that the prose was not paraphrased. It does
-not prove that the result reads well, and we do not claim that it does; naturalness is assessed by
-reading a sample.
-
-Because the target is the source, the label is exact and costs nothing. The only paid operation is
-the insertion, and the only judgement it requires is where an identifier can sit in a sentence
-without breaking it.
+\subsection{Splitting and size}
 
 \paragraph{Splitting.} Whole case reports are assigned to training or validation before being
 split into passages, so no report contributes to both. A passage-level split would leak the same
 report into both sides and inflate every number that follows.
 
-\paragraph{Size.} \emph{25,145} clinical pairs: \emph{22,642} for training and \emph{2,503} for
-validation, drawn from \emph{3,366} distinct case reports, at a median of 79 words per passage and
-a mean of 2.98 insertions per row. 74,891 insertions, all distinct, spanning 55 labels. A further
-\emph{1,000} general-prose rows were built the other way, with the identifier inserted inside an
-existing sentence rather than appended as a new one; \emph{700} of them train and \emph{300} are
-held out. The final training mix is those 700 rows repeated five times alongside the clinical
-corpus, \emph{26,142} rows in total, so general prose is 13.4\% of the gradient.
+\paragraph{Clinical corpus.} 25,145 pairs: 22,642 for training and 2,503 for validation, drawn
+from 3,366 distinct case reports, at a median of 79 words per passage and a mean of 2.98
+insertions per row. 74,891 insertions, spanning 54 label types observed in the held-out split.
+
+\paragraph{General prose.} 1,000 rows built with inline insertion; 700 train, 300 held out. The
+final training mix repeats the 700 five times alongside the clinical corpus, 26,142 rows in
+total, so general prose is 13.4\% of the gradient (Figure~\ref{fig:data}).
 
 \paragraph{Size is a budget artefact, and we say so.} The build stopped when the generation budget
-ran out, not when the corpus did. The first 24,601 rows are what \$8.86 of paid generation bought
-at the measured rate of \$0.000336 per accepted row; the remaining 544 came from free-tier models
-and are indistinguishable in quality, which is itself worth knowing. The corpus holds 75,000
-reports, so the ceiling on this construction is far larger; a reader should treat the row count as
-the scale we could afford to demonstrate, not the scale the method requires.
+ran out, not when the corpus did. The rows came from a paid model and a free-tier continuation,
+and the two are indistinguishable in quality. The source corpus holds far more reports, so a
+reader should treat the row count as the scale we could afford to demonstrate, not the scale the
+method requires.
 
-\subsection{What the pairs do and do not teach}
-
-The construction teaches that a direct identifier is removable and that the surrounding prose
-stays. It does not, by itself, teach that a combination of quasi-identifiers has to be generalised,
-because the inserted values are single spans. \todo{state whether cluster-style rows are included;
-if not, say so plainly and note the consequence for the leakage number}
+\paragraph{Label balance.} Each clinical passage was built with three identifiers from three
+distinct labels, and the label mix is flattened so the top labels sit at roughly 2.5\% of
+insertions each. That is deliberate, so a model does not learn to ignore rare categories, and it
+is not the natural distribution. Real text has a long tail and an uneven density; ours does not.
 
 \section{Method}
 
 \paragraph{Base model.} Qwen3-0.6B \cite{qwen3}, chosen because it fits the target deployment and
 trains on a single GPU.
 
-\paragraph{Finetuning.} LoRA \cite{lora} with rank \num{r}, alpha \num{alpha}, learning rate
-\num{lr}, batch size \num{bs} for \num{steps} steps on \num{hardware}. \todo{fill from the run}
+\paragraph{Finetuning.} LoRA \cite{lora} with rank 64, alpha 128, applied to all seven
+projections, learning rate $1\times10^{-4}$ with a cosine schedule and 32 warmup steps, batch size
+16, max sequence length 1024 with packing, one epoch. 26,142 rows is 624 packed steps and 215
+seconds on one H200. Final training loss 0.00996, validation loss 0.00196. The adapter is merged
+into the base weights before export.
 
-\paragraph{Inference.} Temperature 0, greedy decoding, \num{max-new-tokens} tokens.
+\paragraph{Inference.} Greedy decoding, temperature 0, 512 new tokens for the PyTorch runs and
+200 for the quantised ones. The instruction is a single system message asking for the passage with
+no personal detail surviving, and the model returns the rewrite with no preamble.
+
+\paragraph{Exports.} A merged fp16 checkpoint, a 4-bit ONNX graph for browser inference
+(651.5\,MB against 1622.0\,MB for fp16), and GGUF Q8\_0 and Q4\_K\_M builds (639\,MB and
+397\,MB).
 
 \section{Evaluation}
 
-\paragraph{Leakage.} A document is leaked if any planted identifier value survives in the rewrite,
-by exact match. We report the fraction of documents with at least one survivor, and the fraction of
-spans that survive.
+\paragraph{Leakage.} A planted value has leaked if it survives in the rewrite under any of three
+tests: exact case-insensitive match, alphanumeric-normalised match, or survival of a distinctive
+component (a surname from a full name, the digits of an identifier after punctuation is
+stripped). Short values match on word boundaries only, so the state code \texttt{AL} does not
+match inside \texttt{ALSO}. Values that appear verbatim in more than 5\% of the inputs are treated
+as templates, not identifiers, and excluded from the denominator; removing them is not a privacy
+win and scoring them as a leak punishes a model for leaving a form header alone. 369 of 7,435
+clinical insertions and 7 of 900 prose insertions were excluded on this basis.
 
-\paragraph{Leakage against anonymity set.} Because aggregate leakage hides the case that matters,
-we bin by the estimated anonymity set of the passage and report the leak rate per bin. A model that
-scores well in aggregate can still fail on the passages where the combination is nearly unique.
+We report the fraction of planted spans that survive (leak rate) and the fraction of passages with
+zero survivors (row-clean rate). Both are reported, because a model that deletes everything also
+scores zero leak.
 
-\paragraph{Meaning retention.} Paired questions, as defined in the threat model. We report exact
-match on the answer.
+\paragraph{Fidelity.} Token F1 against the gold rewrite, retention as the share of source content
+preserved, and output-to-input length ratio. These catch mangled prose and over-scrubbing
+respectively.
 
-\paragraph{Readability.} \todo{state the instrument, or state that it is human judgement on a
-sample of n and say so plainly}
+\paragraph{Baselines.} Four, in increasing strength: the untrained base model prompted with the
+same instruction; Microsoft Presidio \cite{presidio} with its 16 entity types; GLiNER-small
+\cite{gliner} at threshold 0.3 with a 55-label vocabulary, replacing each detected span with a
+label token; and an oracle span-replace that is handed the exact planted spans and their
+positions. The last is not a system anyone can run. It is the floor a perfect tagger reaches, and
+it is included precisely because it scores well on fidelity while producing prose no one would
+accept.
 
-\paragraph{Baselines.} Regex plus Presidio \cite{presidio} as the floor, GLiNER-small
-\cite{gliner} as the strong span baseline, and the base model prompted with the same instruction to
-separate finetuning from prompting.
+\paragraph{Harnesses.} PyTorch numbers come from one H200 with bf16 and sampled decoding
+($t=0.7$, $p=0.95$) over three seeds. GGUF numbers come from a MacBook Pro (M2 Pro, 16\,GB) with
+llama.cpp and greedy decoding, one seed. Quantisation damage is deterministic, so seeds would add
+cost without information. Numbers are never mixed across harnesses.
 
 \section{Results}
 
-\paragraph{Main table.} \todo{fill}
-
-\begin{table}[h]
+\begin{table}[t]
 \centering
 \small
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-System & Leak (\%) $\downarrow$ & Retention (\%) $\uparrow$ & Readable (\%) $\uparrow$ \\
+ & \multicolumn{2}{c}{Clinical (2,503 rows, 7,066 spans)} & \multicolumn{2}{c}{Prose (300 rows, 893 spans)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+System & Leak $\downarrow$ & Rows clean $\uparrow$ & Leak $\downarrow$ & Rows clean $\uparrow$ \\
 \midrule
-Regex + Presidio        & \num{--} & \num{--} & \num{--} \\
-GLiNER-small            & \num{--} & \num{--} & \num{--} \\
-Qwen3-0.6B, prompted    & \num{--} & \num{--} & \num{--} \\
-Ours, finetuned         & \num{--} & \num{--} & \num{--} \\
+No-op (return input)      & 100.00 & 0.00  & 100.00 & 0.00 \\
+Oracle span replace       & 0.03   & 99.92 & --     & -- \\
+Presidio                  & 31.87  & 30.96 & 34.04  & 27.67 \\
+GLiNER-small              & 20.37 & 54.81 & 23.85 & 43.67 \\
+\midrule
+Qwen3-0.6B, prompted      & 75.51  & 17.46 & 81.00  & 1.89 \\
+Clinical-only adapter     & 0.24   & 99.47 & 86.08  & 1.78 \\
+\sys{} (mixed adapter)    & \textbf{0.11} & \textbf{99.68} & \textbf{1.12} & \textbf{96.67} \\
 \bottomrule
 \end{tabular}
-\caption{Leakage, meaning retention and readability on the held-out split. Lower leakage is
-better; higher retention and readability are better.}
+\caption{Identifier leakage in percent. Base and adapter rows are means over three seeds; tagger
+and oracle rows are single deterministic passes. The oracle row is not a runnable system: it is
+handed the answer.}
+\label{tab:main}
 \end{table}
 
-\paragraph{Leakage by anonymity set.} \todo{fill the k-sweep for k = 2, 5, 10}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Clinical} & \multicolumn{2}{c}{General prose} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+System & Token F1 $\uparrow$ & Retained $\uparrow$ & Token F1 $\uparrow$ & Retained $\uparrow$ \\
+\midrule
+No-op                     & 0.944 & 100.0 & --    & -- \\
+Oracle span replace       & 0.977 & 100.0 & --    & -- \\
+Presidio                  & 0.912 & 93.8  & 0.923 & 96.1 \\
+GLiNER-small              & 0.877 & 90.5 & 0.906 & 94.8 \\
+Qwen3-0.6B, prompted      & 0.791 & 78.7  & 0.803 & 81.8 \\
+Clinical-only adapter     & 0.923 & 85.7  & 0.933 & 97.8 \\
+\sys{} (mixed adapter)    & \textbf{0.924} & 85.7 & \textbf{0.951} & 91.2 \\
+\bottomrule
+\end{tabular}
+\caption{Fidelity and retention. The oracle row shows why fidelity alone is not a result: a
+tagger handed the answer beats the model on both columns while producing \texttt{[PERSON] was
+admitted to [LOCATION]}.}
+\label{tab:fidelity}
+\end{table}
 
-\paragraph{Where it fails.} \todo{name the failure modes with examples}
+\subsection{Main result}
+
+Table~\ref{tab:main} gives leakage and Table~\ref{tab:fidelity} gives fidelity.
+
+On clinical held-out text the untrained base model leaves 75.5\% of planted identifiers in the
+passage. The trained adapter leaves 0.11\%, which is 8 spans out of 7,066, and 99.68\% of passages
+come back clean. Token F1 rises from 0.791 to 0.924 and retention from 78.7\% to 85.7\%.
+
+On general prose the gap is wider. The base model leaks 81.0\%; the adapter leaks 1.12\%, 10 spans
+out of 893, with 96.67\% of passages clean and fidelity 0.951.
+
+Both taggers are far behind. Presidio leaks 31.9\% of clinical spans and 34.0\% of prose spans;
+GLiNER-small, a much stronger detector, leaks 20.4\% and 23.9\%. Neither is a fair fight in one
+direction --- they are general-purpose tools with no training on this distribution --- and it is
+the right comparison in another: they are what a practitioner reaches for today. The gap is not a
+tuning artefact. Both taggers are given a full entity vocabulary and, for GLiNER, a 55-label list
+covering every planted class; what they cannot do is see that a correctly tagged value sits inside
+a sentence the rewrite must repair, or that an untagged value is identifying in context.
+
+\subsection{The model learns two moves, and a one-shape corpus teaches one}
+\label{sec:two-moves}
+
+The clinical adapter was trained on the clinical corpus alone. On clinical text it is excellent:
+0.24\% leak, 99.5\% of passages clean. On general prose it leaks 86.1\% at 97.8\% retention and
+0.933 fidelity. High retention with high leak is the signature of a copy: the model was not
+failing to rewrite, it was declining to, and returning the input almost untouched. It was worse
+than the untrained base model, whose noisy rewrites at least destroy values by accident.
+
+The mechanism is visible in the corpus. In clinical pairs the identifier sits in an appended
+sentence that carries nothing else, so the correct output is the passage minus that sentence. The
+model learned exactly that, and it is right 99.5\% of the time. In general-prose pairs the
+identifier sits inside a sentence that must survive, and the clinical adapter has no move for
+that. It applies the only move it has, finds no carrier sentence to delete, and emits the passage.
+
+Figure~\ref{fig:leakret} plots this. The clinical-only adapter sits at the top right of the prose
+panel: it kept the text and kept the identifiers. The mixed adapter, trained with 13.4\%
+general-prose rows, moves to the bottom right.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_leak_retention.pdf}
+\caption{Leak rate against retention. High leak with high retention (top right) is a model that
+copies. The clinical-only adapter shows it on general prose and not on clinical text, which
+localises the failure to the corpus rather than the model.}
+\label{fig:leakret}
+\end{figure}
+
+Adding the prose rows cost nothing on the domain they were not drawn from. Clinical leak improved
+from 0.24\% to 0.11\%, inside seed noise, and fidelity was unchanged at 0.924. Retention on prose
+falls from 97.8\% to 91.2\%, which is the mechanism working: the model now edits instead of
+copying.
+
+\subsection{The label tag is load-bearing}
+\label{sec:tag}
+
+Every identifier in the training data arrives with its category in front of it, as
+\texttt{postcode 00123} or \texttt{ssn 000-00-0000}, inline or in a trailing sentence of the form
+\emph{``His Social Security number was 001-10-0886''}. The tag is what the model keys on.
+
+We probed this with five hand-written passages in the training register, each carrying three
+identifiers, rewritten twice: once with the tagged appositive and once with the identifier bare
+(a name in a \texttt{From:} header, an unlabelled date, a surname standing alone). With the tag,
+0 of 15 identifiers survived. Without it, 34 of 45 survived, 75.6\% (Figure~\ref{fig:tag}). The
+same passages that the model rewrites cleanly are copied through unchanged when the category word
+is removed.
+
+The probe is small and hand-built, not the 300-row evaluation, so the exact rate should not be
+quoted as a corpus-level number. The direction is unambiguous and it constrains deployment: this
+is a rewrite trained on tagged insertions, not a general de-identifier, and text whose identifiers
+arrive untagged should be expected to come back as it went in.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.5\textwidth]{figures/fig4_label_tag.pdf}
+\caption{The label-tag probe: five passages, 45 planted identifiers, rewritten with and without
+the category tag.}
+\label{fig:tag}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig2_quantisation.pdf}
+\caption{The quantisation ladder. 4-bit weights move leak by hundredths of a point and fidelity by
+thousandths.}
+\label{fig:quant}
+\end{figure}
+
+\subsection{Quantisation}
+
+The model is meant to run locally, so the shipped artefacts are quantised. Table~\ref{tab:quant}
+and Figure~\ref{fig:quant} give the ladder. A 4-bit ONNX graph (651.5\,MB) is published for browser inference; its predictions were
+generated from the clinical-only adapter and score 0.25\% clinical leak at 0.922 fidelity, and it
+has not been re-scored on the final adapter, so we do not report it as a row here.
+ Q4\_K\_M moves clinical leak from 0.11\% to 0.17\% and prose leak from 1.12\% to
+1.57\%, four spans on each, while fidelity moves by less than 0.002. 
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{Clinical} & \multicolumn{3}{c}{General prose} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Build & Size & Leak & Clean & F1 & Leak & Clean & F1 \\
+\midrule
+fp16 (PyTorch) & 1.6\,GB & 0.11 & 99.68 & 0.924 & 1.12 & 96.67 & 0.951 \\
+GGUF Q8\_0     & 639\,MB & 0.10 & 99.7  & 0.922 & 1.46 & 95.7  & 0.951 \\
+GGUF Q4\_K\_M  & 397\,MB & 0.17 & 99.6  & 0.922 & 1.57 & 95.7  & 0.949 \\
+\bottomrule
+\end{tabular}
+\caption{Quantisation. GGUF rows are greedy decoding on Metal, one seed; the fp16 row is the
+PyTorch sampled three-seed mean, so the two are separate harnesses and the small differences
+between them are not quantisation damage.}
+\label{tab:quant}
+\end{table}
+
+\subsection{Where it fails, per label}
+
+Figure~\ref{fig:perlabel} gives the per-label leak rate for the mixed adapter on general prose.
+Six labels account for all ten survivors, four of them on card numbers alone. Only two classes sit
+above 2\%: credit and debit cards at 4 of 53 (7.5\%) and language at 2 of 41 (4.9\%); the rest are
+single counts and should be read as noise. Card numbers are the plausible weak class: a
+sixteen-digit string is hard to remove without leaving a fragment that the normalised test still
+matches.
+
+The clinical per-label picture is empty by construction: the model removes the carrier sentence,
+and the sentence carries all three labels together, so per-label failures are near zero across the
+board.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig3_per_label.pdf}
+\caption{Per-label leakage, mixed adapter, general prose, seed 0. The fraction on the right of each
+bar is leaked over planted. Ten survivors in total, so only the top two rates are distinguishable
+from zero.}
+\label{fig:perlabel}
+\end{figure}
 
 \section{Limitations}
+\label{sec:limits}
 
-\paragraph{The criterion is measured, not guaranteed.} We evaluate against one auxiliary table
-whose columns we chose. A different table, or a table with more columns, changes the anonymity
-sets and therefore the numbers.
+\paragraph{The criterion is measured, not guaranteed.} We count verbatim span survival. We did not
+build the auxiliary table and we did not run a $k$-anonymity sweep; an earlier draft promised one.
+A passage can lose every planted value and still identify the patient through disease, hospital,
+admission date and age left in place. A deployment that treats a low leak rate as anonymisation
+would be wrong, and nothing here says otherwise.
 
-\paragraph{The auxiliary table is synthetic.} \todo{state how it was built and what that costs}
+\paragraph{Fidelity is not readability.} Token F1 against a program-generated gold rewrite is the
+only prose-quality signal. No human judged a sample. The oracle span-replace baseline scores 0.977
+while producing text no reader would accept, which is the clearest evidence that this column
+cannot stand alone.
 
-\paragraph{One domain.} Training prose is clinical. \todo{state whether the model transfers, and
-if it was not tested, say it was not tested}
+\paragraph{The label tag is load-bearing.} Section~\ref{sec:tag} measures this. Untagged identifiers come
+back unchanged, and the probe that shows it is five passages, not a corpus.
 
-\paragraph{The insertion gate cannot judge naturalness.} It proves the original prose survived.
-Whether the result reads as writing is judged by reading, on a sample.
+\paragraph{Synthetic clinical structure.} In 99.3\% of clinical held-out rows the planted
+identifier sits in an appended synthetic sentence. Inline identifiers inside
+real clinical notes are untested, and the two-move result suggests they would behave like general
+prose rather than like the clinical split.
 
-\paragraph{The filter is a rule, not a judgement.} It removes the classes of junk we observed in
-the pilot's sample, and it will miss classes we did not observe. It is a syntactic predicate over
-strings, which cannot tell that a correctly-shaped city name belongs to a different country than
-the passage it is inserted into. The before/after counts are in the manifest so a reader can see
-exactly what was removed.
+\paragraph{Small, uniform prose test set.} The general-prose split is model-written, 300 rows and
+893 scored spans, so one leaked value moves the rate by 0.11\pp, and it is fixed at three
+identifiers per passage. Real emails, tickets and invoices have higher and more uneven entity
+density.
+
+\paragraph{One register, one language.} Training prose is clinical plus 1,000 generated
+general-prose rows. English only. The identifiers are synthetic, so the model learns the shapes
+Nemotron-PII contains, which is not every name a real record holds.
+
+\paragraph{The filter is a rule, not a judgement.} It removes the classes of junk observed in the
+pilot and will miss classes we did not observe. It cannot tell that a correctly-shaped city name
+belongs to a different country than the passage it is inserted into.
 
 \paragraph{Implicit identifiers are out of reach.} A rewrite that removes the span ``Lincoln
 Elementary'' can leave ``my daughter's school'' intact, and the sentence still names a child to
 anyone in the district.
 
-\section{Ethics and data availability}
+\paragraph{Baseline scope.} Presidio and GLiNER are general-purpose tools run at their defaults on
+a distribution they were not built for. A tagger fine-tuned on this corpus would close much of the
+gap, and we did not train one.
+
+\section{Ethics and availability}
 
 All training prose is public and already de-identified. The identifiers inserted are synthetic and
 drawn from a public synthetic corpus; no real person's data is used to build the training pairs.
-The dataset and the model are released under \num{licence}. \todo{confirm the licences of both
-sources and the derived dataset}
+The model is released under Apache-2.0, inherited from Qwen3-0.6B; the corpus under CC BY 4.0.
+Neither source dataset is redistributed: the shipped rows are the source passages with synthetic
+identifiers woven in, and the targets are those same passages untouched.
+
+The model is a privacy tool, and a privacy tool that is trusted beyond its measured behaviour is a
+hazard. Section~\ref{sec:limits} is written to be read before deployment, not after.
+
+\paragraph{Availability.} Model weights, adapter and quantised builds at
+\url{https://huggingface.co/bytebanyan/anamika-0.6b}; corpus and held-out splits at
+\url{https://huggingface.co/datasets/bytebanyan/anamika-corpus}; a browser demo at
+\url{https://huggingface.co/spaces/bytebanyan/anamika-demo}. The build scripts, the scorers and the
+figure code are in the paper's repository, and every evaluation number in this paper can be
+recomputed from the released prediction files without a GPU.
 
 \section{Conclusion}
 
-\todo{one paragraph, after the numbers are in}
+A clean passage makes a free target. Inserting labelled identifiers into published prose gives
+exact supervision without annotation, and a 0.6B student trained on 26,142 such rows in 215
+seconds removes 99.9\% of planted identifiers from held-out clinical text and 98.9\% from
+held-out general prose.
+
+The two findings we would carry forward are not the headline. A corpus with one insertion shape
+teaches one rewriting move, and the resulting model can look excellent on its own register while
+copying another register through untouched; the fix is data, not architecture, and it costs
+nothing on the original domain. The model also keys on the category tag in front of an identifier, so the next iteration trains
+on untagged and inline identifiers, and on real record text rather than synthetic insertions, so
+that it keys on the identifier itself. A sub-100M small language
+model is the iteration after that.
 
 \begin{thebibliography}{9}
 

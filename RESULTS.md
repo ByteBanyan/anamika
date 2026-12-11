@@ -455,3 +455,107 @@ boilerplate cutoff stays the one used for the torch prose numbers.
 |---|---|---|---|---|---|---|---|---|
 | anamika | Q8_0 | 300 | 1.46% | 95.7% | 13/893 | 0.9506 | 91.31% | 0.8017 |
 | anamika | Q4_K_M | 300 | 1.57% | 95.7% | 14/893 | 0.9489 | 91.04% | 0.7993 |
+
+### 2026-12-11 — span-tagger baselines, both held-out sets
+
+Harness `cpu-aarch64`, no GPU. `eval/baselines.py`'s Presidio path, and a GLiNER-small pass written
+for this run (`/tmp/run_gliner.py`, reproduced in `paper/figures/` notes). Both scored with the
+repo's own `score_leak.py` and `score_fidelity.py`, so the denominators and the boilerplate filter
+are identical to every other row in this log.
+
+Presidio: `AnalyzerEngine` with spacy `en_core_web_sm`, the 16 entity types in `baselines.py`,
+each detected span replaced with `[ENTITY_TYPE]`.
+GLiNER: `urchade/gliner_small-v2.1`, threshold 0.3, a 55-label vocabulary covering every planted
+class, each detected span replaced with `[LABEL]`.
+
+| system | set | rows | leak | row_clean | leaked/spans | token_f1 | retention |
+|---|---|---|---|---|---|---|---|
+| Presidio | clinical | 2,503 | 31.87% | 30.96% | 2252/7066 | 0.9117 | 93.83% |
+| Presidio | prose300 | 300 | 34.04% | 27.67% | 304/893 | 0.9233 | 96.07% |
+| GLiNER-small | clinical | 2,503 | 20.37% | 54.81% | 1439/7066 | 0.8765 | 90.51% |
+| GLiNER-small | prose300 | 300 | 23.85% | 43.67% | 213/893 | 0.9063 | 94.80% |
+
+**Reading.** GLiNER is the stronger detector by a wide margin (20.4% vs 31.9% clinical), and both
+are far behind the finetuned 0.6B model (0.11%). Neither is tuned for this distribution, which the
+paper says. The interesting column is retention: both taggers keep 90–96% of the text while leaking
+a third of the identifiers, because a tagger replaces the span it found and leaves the rest of the
+identifying context — and the untagged values — in place.
+
+### 2026-12-11 — the label-tag probe
+
+Five hand-written passages in the training register, three identifiers each, run through the
+shipped GGUF Q4_K_M at temperature 0 with the training system prompt. Each passage was rewritten
+twice: once with the tagged appositive (`postcode 00123`, `ssn 000-00-0000`, trailing `His Social
+Security number was ...`) and once with the identifier bare (a name in a `From:` header, an
+unlabelled date, a surname standing alone).
+
+| condition | passages | identifiers | survived |
+|---|---|---|---|
+| tagged | 5 | 15 | 0 (0.0%) |
+| untagged | 5 | 45 | 34 (75.6%) |
+
+Scored on word boundaries for short values, mirroring `score_leak.py`. The probe is hand-built and
+small: read the direction, not the rate. It says the model keys on the category tag, so it is a
+rewrite for tagged insertions and not a general de-identifier.
+
+### 2026-12-11 — ONNX predictions rescored
+
+`eval/pred_fp16.jsonl` and `eval/pred_q4f16.jsonl` in `kspviswaphd/anamika-corpus`, scored with
+the repo's scorers, clinical held-out only. These predictions were generated from the
+clinical-only adapter export, before the repoint to `checkpoint-624`, so they are not the final
+model and are not reported as a quantisation row.
+
+| build | leak | row_clean | token_f1 | retention |
+|---|---|---|---|---|
+| ONNX fp16 | 0.21% | 99.52% | 0.9221 | 85.54% |
+| ONNX q4f16 | 0.25% | 99.32% | 0.9221 | 85.56% |
+
+### 2026-12-11 — prose per-label counts re-derived
+
+The earlier per-label hand counts (frozen-300 and the seed-0 summary) were taken over the 900
+recorded insertions. Re-scoring the released seed-0 prediction file
+`paper/data/eval_prose300_pred_mixed_s0.jsonl` with `eval/score_leak.py` scores 893 insertions after
+the boilerplate filter and gives slightly different totals: `credit_debit_card` 4/53 (7.55%),
+`language` 2/41 (4.88%), `city` 1/57, `company_name` 1/57, `email` 1/53, `password` 1/37. Ten
+survivors on six labels, as before. The paper's per-label figure and text use these re-derived
+counts.
+
+### 2026-12-11 — paper QA: dataset, artefact and training facts
+
+These are recorded so the paper's non-eval numbers have a source-of-truth entry. Dataset counts are
+from the released corpus manifest/cards (`datasets/README.md`, `export/dataset_card.md`,
+`export/model_card.md`); the 79-word median is re-derived from `datasets/prw/passages.py` over the
+pinned MultiCaRe parquet; the held-out report count, label count, label share and synthetic-sentence
+share are re-derived from `paper/data/eval_heldout.jsonl`. The boilerplate exclusions and the
+clinical-only clean mean are re-derived with the repo scorers from the same files. Artefact sizes
+are from `sizes.json` and the GGUF file bytes recorded above.
+
+| fact | value |
+|---|---|
+| base model | Qwen3-0.6B |
+| clinical pairs | 25,145 (22,642 train + 2,503 val) |
+| reports | 3,366 (3,027 train + 339 val) |
+| insertions | 74,891 (mean 2.98 per row) |
+| clinical row shape | 3 identifiers from 3 distinct labels |
+| median passage | 79 words |
+| labels | 55 categories; 54 observed in held-out |
+| top label share | 2.57% of held-out insertions |
+| general-prose rows | 1,000 (700 train + 300 held out) |
+| general-prose row shape | 3 inline identifiers per row |
+| final training mix | 26,142 rows; general prose 13.4% |
+| synthetic carrier sentence | 99.3% of clinical held-out rows |
+| boilerplate threshold | value in >5% of inputs |
+| boilerplate exclusions | clinical 369/7,435; prose 7/900 |
+| clinical-only adapter, clinical clean | 99.47% (mean of 99.44/99.48/99.48) |
+| ONNX sizes | fp16 1622.0 MB; q4f16 651.5 MB |
+| GGUF sizes | Q8_0 639,446,880 bytes; Q4_K_M 396,704,608 bytes |
+| LoRA | rank 64, alpha 128, all seven projections |
+| optimisation | lr 1e-4, cosine, 32 warmup, batch 16, max length 1024, one epoch |
+| training | 624 steps, 215 s, train_loss 0.00996, eval_loss 0.00196 |
+
+### 2026-12-11 — paper
+
+`paper/main.tex` built from this log, `paper/figures/make_figures.py` for the five figures. Every
+number in the paper traces to an entry above. Things the draft promised and this log cannot supply
+are written out of the paper rather than filled in: the k-anonymity sweep and the human readability
+study were never run, and the paper says so in Limitations.
